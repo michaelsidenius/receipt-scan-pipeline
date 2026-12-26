@@ -30,6 +30,9 @@ class Settings:
         1.5, "Pale marks wider than this are creases or stains, not print. 0 = leave them.", minimum=0, maximum=20
     )
     crease_tone: float = option(0.72, "Marks darker than this (0-1) are print, whatever their width.", minimum=0, maximum=1)
+    stain_colour: float = option(
+        0.40, "Marks whose colours differ by more than this (0-1) are coloured print, not stains.", minimum=0, maximum=1
+    )
     keep_below: float = option(0.66, "Tones darker than this (0-1) are not changed.", minimum=0, maximum=1)
     white_from: float = option(0.86, "Tones from here on (0-1) become white.", minimum=0.01, maximum=1)
 
@@ -60,7 +63,10 @@ def crease_tone(image: Pixels, dpi: int, settings: Settings) -> Floats:
     # Closing: strokes narrower than the window vanish, wider marks stay as they are.
     wide = ndimage.grey_closing(small, size=(size, size, 1), mode="nearest")
     tone = ndimage.gaussian_filter(wide.astype(np.float32) / 255, (1, 1, 0), mode="nearest")
-    paleness = np.clip((tone.min(2, keepdims=True) - settings.crease_tone) / CREASE_RAMP, 0, 1)
+    # Green tells best how dark a mark is: stains are yellowish, so blue makes them look like print.
+    paleness = np.clip((tone[:, :, 1:2] - settings.crease_tone) / CREASE_RAMP, 0, 1)
+    colour = tone.max(2, keepdims=True) - tone.min(2, keepdims=True)
+    paleness *= np.clip((settings.stain_colour - colour) / CREASE_RAMP, 0, 1)
     result: Floats = 1 - paleness * (1 - tone)
     return _resize(result, image)
 

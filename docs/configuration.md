@@ -175,6 +175,8 @@ Stage `orientation`: what it does is described in `src/receiptscan/stages/orient
 | `min_words` | `6` | 1 or more | With fewer words than this a position scores 0. |
 | `turn_score` | `45` | 0 to 100 | A turned page must score at least this. |
 | `turn_margin` | `10` | 0 to 100 | And this much more than the page as it was. |
+| `turn_words` | `5` | 1 or more | Or it must show at least this many clear words, |
+| `turn_factor` | `2` | 1 or more | this many times as many as the page as it was, and score higher. |
 | `sideways_below` | `60` | 0 to 100 | Try the two sideways positions if the best score is below this. |
 | `sideways_score` | `60` | 0 to 100 | A sideways position must score at least this. |
 | `sideways_words` | `5` | 0 or more | And show at least this many clear words. |
@@ -231,6 +233,7 @@ Stage `tone`: what it does is described in `src/receiptscan/stages/tone.py`.
 | `darkest_paper` | `0.5` | 0 to 1 | A lightest tone nearby below this (0-1) is print, not paper. |
 | `crease_mm` | `1.5` | 0 to 20 | Pale marks wider than this are creases or stains, not print. 0 = leave them. |
 | `crease_tone` | `0.72` | 0 to 1 | Marks darker than this (0-1) are print, whatever their width. |
+| `stain_colour` | `0.4` | 0 to 1 | Marks whose colours differ by more than this (0-1) are coloured print, not stains. |
 | `keep_below` | `0.66` | 0 to 1 | Tones darker than this (0-1) are not changed. |
 | `white_from` | `0.86` | 0.01 to 1 | Tones from here on (0-1) become white. |
 

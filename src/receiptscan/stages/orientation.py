@@ -3,7 +3,8 @@
 tesseract's own detection of the orientation is not reliable on receipts: little text, and
 barcodes and logos that confuse it. So the page is read in several positions, and the one
 that can be read best wins. A page turned wrongly is worse than one left alone, therefore it
-is turned only if the difference is clear.
+is turned only if the difference is clear: in the average confidence, or, because that is low
+in every position on very faded pages, in the number of clear words.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ class Settings:
     min_words: int = option(6, "With fewer words than this a position scores 0.", minimum=1)
     turn_score: float = option(45, "A turned page must score at least this.", minimum=0, maximum=100)
     turn_margin: float = option(10, "And this much more than the page as it was.", minimum=0, maximum=100)
+    turn_words: int = option(5, "Or it must show at least this many clear words,", minimum=1)
+    turn_factor: float = option(2, "this many times as many as the page as it was, and score higher.", minimum=1)
     sideways_below: float = option(
         60, "Try the two sideways positions if the best score is below this.", minimum=0, maximum=100
     )
@@ -58,15 +61,18 @@ def choose(readings: dict[int, list[Word]], settings: Settings) -> tuple[int, di
     ``readings`` holds the words for 0 and 180 degrees, and for 90 and 270 if these were tried.
     """
     scores = {degrees: score(words, settings.min_words) for degrees, words in readings.items()}
+    clear = {degrees: clear_words(words, settings.word_confidence) for degrees, words in readings.items()}
     best = 0
-    if scores[180] >= settings.turn_score and scores[180] >= scores[0] + settings.turn_margin:
+    better_read = scores[180] >= settings.turn_score and scores[180] >= scores[0] + settings.turn_margin
+    more_words = clear[180] >= max(settings.turn_words, settings.turn_factor * clear[0]) and scores[180] > scores[0]
+    if better_read or more_words:
         best = 180
     for degrees in (90, 270):
         if (
             degrees in scores
             and scores[degrees] >= settings.sideways_score
             and scores[degrees] >= scores[best] + settings.turn_margin
-            and clear_words(readings[degrees], settings.word_confidence) >= settings.sideways_words
+            and clear[degrees] >= settings.sideways_words
         ):
             best = degrees
     return best, scores

@@ -16,7 +16,7 @@ The log line of a side shows what each stage found, for example
 | `clarify` | dark print, white paper; strengthens faded print place by place | `faded_from`, `faded_fully` higher if good print becomes too heavy; `faded_black` |
 | `straighten` | turns the page until the lines of text are level | `max_degrees` |
 | `trim` | cuts off the empty border | `margin_mm` |
-| `orientation` | reads the text in every direction and turns the page to the best one | `processing.languages` |
+| `orientation` | reads the text in every direction and turns the page to the best one | `processing.languages`; `turn_words` for very faded pages |
 | `order` | puts the side with the amounts first | |
 | `logo_back` | leaves out a back with nothing but coloured logos | take it out of `processing.stages` |
 

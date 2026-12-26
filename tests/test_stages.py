@@ -12,6 +12,7 @@ import synthetic
 from receiptscan import ocr, pipeline, settings, stages
 from receiptscan.images import gray, ink_box
 from receiptscan.model import PAPER_LEVEL, Sheet, Side, Word
+from receiptscan.stages import orientation
 from synthetic import Receipt
 
 CONFIG = settings.load(profile="canon-p208ii", assignments=["processing.languages=eng"])
@@ -127,6 +128,29 @@ def test_upside_down() -> None:
     run(sheet, ["orientation"])
     assert "TOTAL" in text_of(sheet.sides[0])
     assert "273,45" in text_of(sheet.sides[0])
+
+
+def words(clear: int, unclear: int, confidence: float) -> list[Word]:
+    """A reading with some clear words and some of low confidence."""
+    return [Word("Total", 80)] * clear + [Word("Tptal", confidence)] * unclear
+
+
+@pytest.mark.parametrize(
+    ("upright", "turned", "expected"),
+    [
+        (words(0, 20, 22), words(9, 20, 28), 180),  # very faded, as it was scanned upside down
+        (words(9, 20, 28), words(0, 20, 22), 0),  # the same, the right way up
+        (words(5, 20, 25), words(6, 20, 25), 0),  # cannot be told: leave it
+        (words(0, 20, 20), words(3, 20, 25), 0),  # too few words to be sure
+        (words(20, 5, 40), words(2, 20, 30), 0),
+        (words(2, 20, 30), words(20, 5, 40), 180),
+        ([], words(4, 0, 0), 0),
+        ([], [], 0),
+    ],
+)
+def test_when_a_page_is_turned(upright: list[Word], turned: list[Word], expected: int) -> None:
+    settings_ = CONFIG.stages["orientation"]
+    assert orientation.choose({0: upright, 180: turned}, settings_)[0] == expected
 
 
 def test_the_side_with_the_amounts_comes_first() -> None:
