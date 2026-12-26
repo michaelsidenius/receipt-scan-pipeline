@@ -6,6 +6,7 @@ notes: one small file per event, which the desktop part reads and deletes.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import time
@@ -40,8 +41,10 @@ def send(folder: Path, event: Event) -> None:
     """Leaves a note. Never stops the scan: a note that cannot be written is only logged."""
     try:
         for old in folder.glob("event-*.json"):
-            if old.stat().st_mtime < time.time() - KEEP_SECONDS:
-                old.unlink(missing_ok=True)
+            # The desktop part may be deleting it right now.
+            with contextlib.suppress(FileNotFoundError):
+                if old.stat().st_mtime < time.time() - KEEP_SECONDS:
+                    old.unlink()
         data = json.dumps(asdict(event)).encode()
         write_complete(data, folder / f"event-{time.time_ns()}.json")
     except OSError as error:
