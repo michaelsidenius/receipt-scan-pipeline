@@ -44,7 +44,7 @@ class Settings:
 
 def _enlarge(values: Floats, image: Pixels) -> Floats:
     height, width = image.shape[:2]
-    return np.asarray(Image.fromarray(values).resize((width, height), Image.Resampling.BILINEAR))
+    return np.asarray(Image.fromarray(values).resize((width, height), Image.BILINEAR))
 
 
 def stroke_tone(image: Pixels, dpi: int, settings: Settings) -> tuple[Floats, Floats]:

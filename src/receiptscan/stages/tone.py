@@ -68,10 +68,7 @@ def crease_tone(image: Pixels, dpi: int, settings: Settings) -> Floats:
 def _resize(tone: Floats, image: Pixels) -> Floats:
     """Up to the size of the image, smoothly."""
     height, width = image.shape[:2]
-    large = [
-        np.asarray(Image.fromarray(tone[:, :, colour]).resize((width, height), Image.Resampling.BILINEAR))
-        for colour in range(3)
-    ]
+    large = [np.asarray(Image.fromarray(tone[:, :, colour]).resize((width, height), Image.BILINEAR)) for colour in range(3)]
     return np.stack(large, axis=2)
 
 

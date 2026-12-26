@@ -95,7 +95,7 @@ def draw_logos(receipt: Receipt) -> Image.Image:
 
 def _on_scanner(paper: Image.Image, receipt: Receipt, mirrored: bool, rows: int, offset: int) -> np.ndarray:
     angle = -receipt.angle if mirrored else receipt.angle
-    paper = paper.convert("RGBA").rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
+    paper = paper.convert("RGBA").rotate(angle, expand=True, resample=Image.BICUBIC)
     page = Image.new("RGBA", (WIDTH, rows), (BACKGROUND, BACKGROUND, BACKGROUND, 255))
     page.alpha_composite(paper, ((WIDTH - paper.width) // 2, 80 + offset))
     noise = np.random.default_rng(7).normal(0, 1.2, (rows, WIDTH, 1))

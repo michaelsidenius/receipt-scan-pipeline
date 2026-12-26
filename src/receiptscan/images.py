@@ -58,9 +58,7 @@ def rotate(image: Pixels, degrees: float) -> Pixels:
     quarter = degrees / 90
     if quarter == int(quarter):
         return np.ascontiguousarray(np.rot90(image, -int(quarter)))
-    turned = Image.fromarray(image).rotate(
-        -degrees, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=(255, 255, 255)
-    )
+    turned = Image.fromarray(image).rotate(-degrees, resample=Image.BICUBIC, expand=True, fillcolor=(255, 255, 255))
     return np.asarray(turned)
 
 
