@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 import time
 from dataclasses import dataclass
@@ -60,6 +61,13 @@ def _run(command: list[str], folder: Path, timeout: float) -> tuple[int, str]:
     return process.returncode, lines[-1].strip() if lines else ""
 
 
+def find_pages(folder: Path) -> tuple[str, ...]:
+    """The finished pages. scanimage calls a page page_001.pnm.part until it is complete."""
+    return tuple(
+        sorted(path.name for path in folder.iterdir() if re.fullmatch(r"page_\d+\.\w+", path.name) and path.stat().st_size)
+    )
+
+
 def capture(folder: Path, settings: Capture, device: str, dpi: int) -> Captured:
     """Scans all paper in the feeder into the folder.
 
@@ -72,7 +80,7 @@ def capture(folder: Path, settings: Capture, device: str, dpi: int) -> Captured:
     pages: tuple[str, ...] = ()
     for attempt in range(1, settings.attempts + 1):
         code, message = _run(command, folder, settings.timeout)
-        pages = tuple(sorted(path.name for path in folder.glob("page_*") if path.is_file() and path.stat().st_size))
+        pages = find_pages(folder)
         if pages or code not in settings.retry_codes:
             break
         log.info("attempt %d: scanner refused (%s)", attempt, message)

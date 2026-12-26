@@ -10,7 +10,7 @@ import pytest
 
 from conftest import FakeScanner
 from receiptscan import capture as module
-from receiptscan.capture import capture, fill_in
+from receiptscan.capture import capture, fill_in, find_pages
 from receiptscan.settings import Config
 from synthetic import Receipt
 
@@ -58,6 +58,14 @@ def test_jam(base: Path, scanner: FakeScanner, configure: Configure) -> None:
     scanner.answer(6)
     result = capture(base / "work", configure().capture, "", 300)
     assert result.jammed and len(result.pages) == 2
+
+
+def test_unfinished_pages_do_not_count(base: Path) -> None:
+    folder = base / "work"
+    for name in ("page_002.pnm", "page_001.pnm", "page_003.pnm.part", "scan.json"):
+        (folder / name).write_bytes(b"x")
+    (folder / "page_004.pnm").touch()
+    assert find_pages(folder) == ("page_001.pnm", "page_002.pnm")
 
 
 def test_a_scan_that_hangs_is_stopped(
