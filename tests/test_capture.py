@@ -7,12 +7,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import FakeScanner
-from synthetic import Receipt
 
+from conftest import FakeScanner
 from receiptscan import capture as module
 from receiptscan.capture import capture, fill_in
 from receiptscan.settings import Config
+from synthetic import Receipt
 
 Configure = Callable[..., Config]
 

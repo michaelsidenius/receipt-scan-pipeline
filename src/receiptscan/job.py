@@ -98,28 +98,32 @@ def pending(work: Path) -> list[Path]:
 def abandoned(work: Path) -> list[Path]:
     """Folders of scans that were interrupted."""
     limit = time.time() - ABANDONED_SECONDS
-    return [
-        folder
-        for folder in sorted(work.glob("[0-9]*"))
-        if folder.is_dir() and not (folder / DESCRIPTION).exists() and folder.stat().st_mtime < limit
-    ]
+    found = []
+    for folder in sorted(work.glob("[0-9]*")):
+        # Another process may be deleting the folder right now.
+        with contextlib.suppress(FileNotFoundError):
+            if folder.stat().st_mtime < limit and folder.is_dir() and not (folder / DESCRIPTION).exists():
+                found.append(folder)
+    return found
 
 
 @contextlib.contextmanager
 def claimed(folder: Path) -> Iterator[bool]:
     """Holds the job for this process while the block runs; gives False if another one has it or it is done.
 
+    The lock is on scan.json, which is there exactly as long as there is something to do. A file of
+    its own for the lock could be made anew by one process while another is deleting the folder.
     Raises OSError if this user may not work on it.
     """
     try:
-        handle = os.open(folder / "lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o660)
+        handle = os.open(folder / DESCRIPTION, os.O_RDWR | os.O_CLOEXEC)
     except FileNotFoundError:
         yield False
         return
     try:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+        except BlockingIOError:
             yield False
             return
         # Finished and removed by another process just before?

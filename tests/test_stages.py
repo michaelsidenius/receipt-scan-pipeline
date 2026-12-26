@@ -6,13 +6,13 @@ from collections.abc import Sequence
 
 import numpy as np
 import pytest
-import synthetic
 from PIL import Image
-from synthetic import Receipt
 
+import synthetic
 from receiptscan import ocr, pipeline, settings, stages
 from receiptscan.images import gray, ink_box
 from receiptscan.model import PAPER_LEVEL, Sheet, Side, Word
+from synthetic import Receipt
 
 CONFIG = settings.load(profile="canon-p208ii", assignments=["processing.languages=eng"])
 

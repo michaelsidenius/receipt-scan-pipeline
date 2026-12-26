@@ -7,8 +7,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-import synthetic
 
+# The program is tested from the source. (The setting "pythonpath" needs pytest 7; Ubuntu 22.04 has 6.)
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+
+import synthetic
 from receiptscan import settings
 
 ODD_NAME = "-Køb & 'salg' \"100%\" $HOME *;`x` <æøå>\\"

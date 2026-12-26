@@ -16,13 +16,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
+
 import synthetic
 from conftest import FakeScanner
-from PIL import Image
-from synthetic import Receipt
-
 from receiptscan import cli, events, job, ocr, workflow
 from receiptscan.settings import Config
+from synthetic import Receipt
 
 Configure = Callable[..., Config]
 SOURCE = Path(workflow.__file__).parent.parent
@@ -225,3 +225,41 @@ def test_ids_follow_the_clock(base: Path) -> None:
     assert made is not None
     assert job.time_of("other") is None
     assert abs((datetime.datetime.now() - made).total_seconds()) < 5
+
+
+STRESS = """
+import sys
+from pathlib import Path
+from receiptscan import job, settings, workflow
+
+def quick(folder, config):
+    # Instead of the image work: one line per job, so that a job done twice or never shows.
+    with (config.folders.output / "done").open("a") as done:
+        done.write(folder.name + "\\n")
+
+workflow.process = quick
+config = settings.load()
+for _ in range(40):
+    folder = job.create_folder(config.folders.work)
+    (folder / "page_001.pnm").write_bytes(b"x")
+    job.write(folder, job.Job(folder.name, ("page_001.pnm",), 300))
+    print(folder.name)
+    if not workflow.process_pending(config, first=folder):
+        sys.exit("a job failed")
+"""
+
+
+def test_many_processes_at_once(base: Path, configure: Configure) -> None:
+    configure()
+    environment = {**os.environ, "PYTHONPATH": str(SOURCE)}
+    command = [sys.executable, "-c", STRESS]
+    running = [
+        subprocess.Popen(command, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for _ in range(6)
+    ]
+    results = [process.communicate(timeout=60) for process in running]
+    assert [process.returncode for process in running] == [0] * 6, results
+    made = sorted(line for output, _ in results for line in output.split())
+    done = sorted((base / "output" / "done").read_text(encoding="utf-8").split())
+    assert done == made, "every job once"
+    assert list((base / "work").iterdir()) == [], "nothing is left"

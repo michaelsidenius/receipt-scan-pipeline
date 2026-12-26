@@ -6,9 +6,9 @@ Usage: PYTHONPATH=src:tests python3 tools/draw_example.py docs/example.png
 import sys
 from pathlib import Path
 
-import synthetic
 from PIL import Image
 
+import synthetic
 from receiptscan import pipeline, settings
 
 HEIGHT = 700

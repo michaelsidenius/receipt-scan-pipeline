@@ -35,6 +35,7 @@ receiptscan = ["profiles/*.toml", "messages/*.toml", "reference.md", "py.typed"]
 [tool.ruff]
 line-length = 125
 target-version = "py310"
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL", "S", "PTH", "RUF"]
@@ -52,6 +53,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLR0915"]
+"tests/conftest.py" = ["E402"]
 "tools/*" = ["E402"]
 
 [tool.mypy]
@@ -65,7 +67,6 @@ module = ["PIL.*", "scipy.*", "img2pdf", "tomli"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "tests"]
 testpaths = ["tests"]
 addopts = "-q"
 
