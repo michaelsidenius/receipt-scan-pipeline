@@ -1,0 +1,20 @@
+# Canon imageFORMULA P-208II with the driver canon-p208ii-sane and its default settings
+# (p208-white 190). https://github.com/michaelsidenius/canon-p208ii-sane
+
+[capture]
+command = [
+    "p208-sane-run", "scanimage", "--device-name={device}", "--source=ADF Duplex", "--mode=Color",
+    "--resolution={dpi}", "--page-height={length_mm}", "-y", "{length_mm}",
+    "--format=pnm", "--batch=page_%03d.pnm",
+]
+device = "canon_dr"
+length_mm = 355.5
+
+[processing]
+stages = [
+    "paper", "shine_through", "tone", "blank", "clarify", "straighten", "trim", "orientation", "order", "logo_back",
+]
+
+[paper]
+background = 0.745          # 190 / 255
+sensor_offset_mm = 4.83

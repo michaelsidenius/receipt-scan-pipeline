@@ -1,0 +1,29 @@
+# Messages on the desktop. {time} is the time of the scan. Every language has the same entries.
+
+[fine_started]
+title = "Fine scan running"
+text = "It takes up to two minutes."
+
+[fine_finished]
+title = "Fine scan finished"
+text = "You do not need to scan this receipt again."
+
+[too_long]
+title = "Too long: fold it and scan again"
+text = "The end of the receipt from {time} is missing. Remove the paper, fold the receipt in the middle with the print outward, and feed the fold first."
+
+[jam]
+title = "Paper jam"
+text = "Pull the paper out, smooth it, and scan it again. If that does not help: close the scanner, unplug its cable for 5 seconds, and open it again."
+
+[no_paper]
+title = "No paper"
+text = "Push the receipt in, in the middle, until the scanner feels it. Then press the button again."
+
+[rejected]
+title = "The scanner refuses to scan"
+text = "Take the paper out, close the scanner, unplug its cable for 5 seconds, and open it again."
+
+[failed]
+title = "The scan could not be finished"
+text = "The scan from {time} is kept and will be tried again with the next one."

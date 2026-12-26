@@ -1,0 +1,14 @@
+#!/usr/bin/python3 -I
+"""Starts receiptscan from where the package puts it.
+
+-I keeps modules from the current folder or the home folder out: this program is started by
+system services, in folders that others can write to.
+"""
+
+import sys
+
+sys.path.insert(0, "/usr/share/receiptscan")
+
+from receiptscan.cli import main  # noqa: E402
+
+sys.exit(main())

@@ -1,0 +1,29 @@
+# Beskeder på skærmen. {time} er tidspunktet for scanningen. Alle sprog har de samme punkter.
+
+[fine_started]
+title = "Finscanner nu"
+text = "Det tager op til to minutter."
+
+[fine_finished]
+title = "Finscanningen er færdig"
+text = "Du skal ikke scanne kvitteringen igen."
+
+[too_long]
+title = "For lang: fold den og scan igen"
+text = "Bunden af kvitteringen fra kl. {time} mangler. Tag papiret ud, fold kvitteringen på midten med teksten udad, og læg den i med folden først."
+
+[jam]
+title = "Papirstop"
+text = "Træk papiret ud, glat det, og scan igen. Hjælper det ikke: luk scanneren, tag kablet ud i 5 sekunder, og åbn den igen."
+
+[no_paper]
+title = "Der er ikke papir i"
+text = "Skub kvitteringen ind på midten, til scanneren tager fat. Tryk så på knappen igen."
+
+[rejected]
+title = "Scanneren vil ikke scanne"
+text = "Tag papiret ud, luk scanneren, tag kablet ud i 5 sekunder, og åbn den igen."
+
+[failed]
+title = "Scanningen blev ikke færdig"
+text = "Scanningen fra kl. {time} er gemt og bliver prøvet igen sammen med den næste."

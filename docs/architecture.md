@@ -1,0 +1,126 @@
+# Architecture
+
+## The parts
+
+```mermaid
+flowchart LR
+    button([Scan button]) --> scanbd[scanbd<br>or any other trigger]
+    scanbd --> cli
+
+    subgraph program[receiptscan]
+        cli[cli<br>commands] --> workflow
+        workflow[workflow<br>the order of things] --> capture
+        workflow --> job
+        workflow --> pipeline
+        workflow --> pdf
+        workflow --> delivery
+        workflow --> events
+        pipeline --> stages[stages/*<br>one file each]
+        pipeline --> ocr
+        settings[settings<br>profiles/*] -.-> workflow
+    end
+
+    capture --> scanimage[scan program<br>such as scanimage]
+    scanimage --> scanner[(Scanner)]
+    job --> spool[(work folder)]
+    delivery --> output[(output folder)]
+    delivery --> archive[(archive)]
+    events --> notes[(notes)]
+    notes --> desktop[desktop<br>messages/*]
+    desktop --> screen([Viewer and messages])
+```
+
+| Module | Its one job | Knows nothing about |
+|---|---|---|
+| `settings` | every value that can be changed: meaning, limits, sources | what the values are used for |
+| `capture` | run the scan program, try again, tell a jam from an empty feeder | images |
+| `job` | one folder per scan; complete or not, one process each, attempts | what is done with it |
+| `pipeline`, `stages/` | images in, better images out | files, folders, scanners, desktop |
+| `ocr` | words and where they are, through tesseract | receipts |
+| `pdf` | pages into one file | where it goes |
+| `delivery` | a file appears whole or not at all, and never replaces another by accident | its contents |
+| `events` | short notes from the scanning part to the desktop part | how they are shown |
+| `desktop`, `messages/` | viewer and one message at a time, in the language of the user | scanning |
+| `workflow` | the order of all this, and what happens when a step fails | details of any step |
+| `cli` | commands, options, log, exit codes | |
+
+The scanner's driver is not part of this program. The link between the two is a command and the files it writes, so either
+can be replaced ([decision 1](decisions/0001-driver-and-processing-apart.md)).
+
+## One receipt
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant B as scan button (scanbd)
+    participant S as receiptscan scan
+    participant P as same program, in the background
+    participant D as desktop part
+
+    You->>B: press
+    B->>S: start
+    S->>S: new job folder
+    loop while the scanner answers "invalid argument", up to 15 times
+        S->>S: run the scan program
+    end
+    S->>S: write scan.json: the job is complete
+    S->>P: hand over
+    S-->>B: done; the next receipt can be scanned
+    P->>P: claim the job (lock)
+    P->>P: copy to the archive
+    P->>P: stages, one sheet after the other
+    P->>P: PDF into the output folder
+    P->>D: note
+    P->>P: delete the job folder, then look for others that wait
+    D->>You: open the PDF, or show a message
+```
+
+## The life of a job
+
+```mermaid
+stateDiagram-v2
+    [*] --> Scanning: folder made
+    Scanning --> [*]: nothing scanned
+    Scanning --> Waiting: scan.json written
+    Scanning --> Failed: interrupted, found an hour later
+    Waiting --> Processing: lock taken
+    Processing --> [*]: PDF delivered, folder deleted
+    Processing --> Waiting: error or crash, fewer than 3 attempts
+    Processing --> Failed: third error
+    Failed --> Waiting: moved back by hand
+```
+
+A job that waits is taken up by the next scan or by `receiptscan process`. The lock belongs to the process, so it is gone
+when the process is. If the computer stops between delivery and deletion, the PDF is made twice under two names: better
+than not at all.
+
+## The images
+
+```mermaid
+flowchart LR
+    pages[page files] --> sheets[sheets with two sides]
+    sheets --> paper --> shine_through --> tone --> blank --> clarify --> straighten --> trim --> orientation --> order --> logo_back
+    logo_back --> kept[pages of the PDF]
+```
+
+The order matters. Shine-through can only be measured while both sides lie exactly over each other, so before anything is
+turned. Empty sides are dropped early, which saves time. Print is made clear before it is read. What each stage does is
+in [stages.md](stages.md).
+
+After the first stage bare paper has one fixed tone (`PAPER_LEVEL`), so all later stages can use the same limits for every
+scanner. Sizes in settings are millimetres on paper.
+
+## What it relies on
+
+numpy, SciPy and Pillow for images, img2pdf for the PDF, tesseract for text; all from the distribution. Notes to the
+desktop are files, not D-Bus, because the button's service runs outside the desktop session
+([decision 4](decisions/0004-notes-as-files.md)).
+
+## Security
+
+- The program has no network connection and needs no secrets.
+- Programs are started with a list of arguments, never through a shell. File names, texts and device names are data.
+- Everything read from a folder that others can write to is checked: page names in `scan.json` cannot lead out of the
+  folder, damaged notes are dropped.
+- Scans can be private: the folders of the package are closed to everybody outside the group `scanner`.
+- The installed program does not load Python modules from the current folder or a home folder (`python3 -I`).

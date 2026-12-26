@@ -1,0 +1,189 @@
+"""The command line: receiptscan <command>."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import logging.handlers
+import os
+import re
+import sys
+from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+from . import __version__, desktop, doctor, events, settings, workflow
+from . import job as jobs
+from .delivery import write_complete
+from .job import Job
+
+log = logging.getLogger("receiptscan")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """All commands and their options."""
+    parser = argparse.ArgumentParser(prog="receiptscan", description="Turns scanned receipts into clean PDF files.")
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--config", type=Path, metavar="FILE", help=f"configuration file (default: {settings.DEFAULT_FILE})")
+    parser.add_argument(
+        "--set", action="append", default=[], metavar="SECTION.NAME=VALUE", help="change one setting; can be repeated"
+    )
+    parser.add_argument("--profile", help="scanner profile, instead of the one in the configuration")
+    parser.add_argument("--syslog", action="store_true", help="write messages to the system log, not to the terminal")
+    parser.add_argument("--verbose", action="store_true", help="more messages")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    scan = commands.add_parser("scan", help="read the paper, then process it")
+    scan.add_argument(
+        "--wait", action="store_true", help="wait until the PDF is ready, instead of working in the background"
+    )
+    commands.add_parser("process", help="process scans that are still waiting")
+    commands.add_parser("fine", help="make the next scan a fine one, for faded receipts")
+    commands.add_parser("desktop", help="show finished scans and messages (started by the desktop session)")
+    commands.add_parser("doctor", help="check whether everything needed is there")
+
+    again = commands.add_parser("reprocess", help="process scans from the archive again")
+    again.add_argument("--output", type=Path, required=True, metavar="FOLDER", help="folder for the PDF files")
+    again.add_argument("--jobs", type=int, default=4, metavar="N", help="scans at the same time (default: 4)")
+    again.add_argument("--dpi", type=int, default=300, help="for scans without a description (default: 300)")
+    again.add_argument("scans", nargs="*", metavar="ID", help="for example 20261224_183000; default: all")
+
+    config = commands.add_parser("config", help="look at the configuration")
+    config.add_argument(
+        "what",
+        choices=("show", "check", "profiles", "reference"),
+        help="show = all settings in use; check = look for mistakes; profiles = the scanners it knows; "
+        "reference = the text of docs/configuration.md",
+    )
+    return parser
+
+
+def set_up_log(syslog: bool, verbose: bool) -> None:
+    """Messages to the terminal or to the system log (journalctl -t receiptscan)."""
+    handler: logging.Handler = logging.StreamHandler()
+    formatter = logging.Formatter("%(message)s")
+    if syslog:
+        try:
+            handler = logging.handlers.SysLogHandler("/dev/log")
+            formatter = logging.Formatter("receiptscan[%(process)d]: %(message)s")
+        except OSError:
+            pass
+    handler.setFormatter(formatter)
+    log.addHandler(handler)
+    log.setLevel(logging.DEBUG if verbose else logging.INFO)
+
+
+# --- commands ----------------------------------------------------------------
+
+
+def _scan(config: settings.Config, wait: bool) -> int:
+    folder = workflow.scan(config)
+    if folder is None:
+        return 1
+    if wait:
+        return 0 if workflow.process_pending(config, first=folder) else 1
+    if workflow.in_background():
+        workflow.process_pending(config, first=folder)
+        logging.shutdown()
+        sys.exit(0)
+    return 0
+
+
+def find_archived(folder: Path, wanted: Sequence[str], dpi: int, config: settings.Config) -> list[Job]:
+    """Scans in the archive, with or without a description. Raises JobError for an unknown id."""
+    found: dict[str, list[str]] = {}
+    for page in sorted(folder.glob("receipt_*_page_*.*")):
+        match = re.fullmatch(r"receipt_(.+)_page_\d+\.(?:jpg|png)", page.name)
+        if match:
+            found.setdefault(match[1], []).append(page.name)
+    result = []
+    for name in wanted or sorted(found):
+        if name not in found:
+            raise jobs.JobError(f"{folder}: there is no scan {name}")
+        description = folder / f"receipt_{name}.json"
+        if description.exists():
+            result.append(jobs.read_description(description))
+        else:
+            result.append(Job(name, tuple(found[name]), dpi, config.capture.duplex, config.profile))
+    return result
+
+
+def _reprocess_one(task: tuple[Job, argparse.Namespace]) -> str:
+    """In a process of its own. Returns a line about the result."""
+    job, options = task
+    config = settings.load(options.config, options.set, options.profile or job.profile or None)
+    try:
+        data = workflow.make_pdf(config.folders.archive, job, config)
+        name = config.pdf.name.replace("{id}", job.id)
+        return f"{job.id}: {write_complete(data, options.output / f'{name}.pdf', replace=True)}"
+    except Exception as error:  # one scan that fails must not stop the others
+        return f"{job.id}: FAILED: {type(error).__name__}: {error}"
+
+
+def _reprocess(config: settings.Config, options: argparse.Namespace) -> int:
+    if config.folders.archive == Path():
+        raise settings.ConfigError("folders.archive is empty: there are no scans to process again")
+    options.output.mkdir(parents=True, exist_ok=True)
+    if options.output.resolve() == config.folders.output.resolve():
+        raise settings.ConfigError("--output must not be folders.output: compare the results first")
+    todo = [(job, options) for job in find_archived(config.folders.archive, options.scans, options.dpi, config)]
+    failed = 0
+    with ProcessPoolExecutor(max(1, options.jobs)) as pool:
+        for line in pool.map(_reprocess_one, todo):
+            print(line)
+            failed += "FAILED" in line
+    return 1 if failed else 0
+
+
+def _doctor(config: settings.Config) -> int:
+    results = list(doctor.check(config))
+    for good, text in results:
+        print(("ok       " if good else "PROBLEM  ") + text)
+    return 0 if all(good for good, _ in results) else 1
+
+
+def _config(config: settings.Config, what: str) -> int:
+    if what == "show":
+        print(settings.describe(config), end="")
+    elif what == "check":
+        print("no mistakes")
+    elif what == "profiles":
+        print("\n".join(settings.profiles()))
+    else:
+        print(settings.reference(), end="")
+    return 0
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    """Runs one command and returns the exit code: 0 = well, 1 = not, 2 = wrong use or configuration."""
+    options = build_parser().parse_args(arguments)
+    set_up_log(options.syslog, options.verbose)
+    # Everybody in the group of the folders may finish or clear up what the button started.
+    os.umask(0o002)
+    try:
+        config = settings.load(options.config, options.set, options.profile)
+        if options.command == "scan":
+            return _scan(config, options.wait)
+        if options.command == "process":
+            return 0 if workflow.process_pending(config) else 1
+        if options.command == "fine":
+            events.request_fine(config.folders.events)
+            return 0
+        if options.command == "desktop":
+            desktop.run(config)
+            return 0
+        if options.command == "doctor":
+            return _doctor(config)
+        if options.command == "reprocess":
+            return _reprocess(config, options)
+        return _config(config, options.what)
+    except settings.ConfigError as error:
+        log.error("configuration: %s", error)
+        return 2
+    except (OSError, jobs.JobError) as error:
+        log.error("%s", error)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

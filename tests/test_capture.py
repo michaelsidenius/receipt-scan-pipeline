@@ -1,0 +1,76 @@
+"""Running the scan program."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from conftest import FakeScanner
+from synthetic import Receipt
+
+from receiptscan import capture as module
+from receiptscan.capture import capture, fill_in
+from receiptscan.settings import Config
+
+Configure = Callable[..., Config]
+
+
+def test_every_argument_stays_one_argument() -> None:
+    command = fill_in(("--device-name={device}", "{length_mm}", "{other}"), {"device": "a b;'{dpi}", "length_mm": "355.5"})
+    assert command == ["--device-name=a b;'{dpi}", "355.5", "{other}"]
+
+
+def test_pages(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    scanner.feed(Receipt())
+    result = capture(base / "work", configure().capture, "-odd 'device'", 300)
+    assert result.pages == ("page_001.pnm", "page_002.pnm")
+    assert not result.jammed and not result.rejected
+    assert result.message == "fake scanner: code 0"
+    assert scanner.calls() == [repr(["-odd 'device'", "300", "355.5"])]
+
+
+def test_refused_a_few_times(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    scanner.feed(Receipt())
+    scanner.answer(4, 4, 0)
+    result = capture(base / "work", configure().capture, "", 300)
+    assert result.pages and not result.rejected
+    assert len(scanner.calls()) == 3
+
+
+def test_refused_always(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    scanner.answer(4)
+    result = capture(base / "work", configure(capture__attempts=3).capture, "", 300)
+    assert result.rejected and not result.pages
+    assert len(scanner.calls()) == 3
+
+
+def test_no_paper_is_not_tried_again(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    scanner.answer(7)
+    result = capture(base / "work", configure().capture, "", 300)
+    assert not result.pages and not result.rejected and not result.jammed
+    assert len(scanner.calls()) == 1
+
+
+def test_jam(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    scanner.feed(Receipt())
+    scanner.answer(6)
+    result = capture(base / "work", configure().capture, "", 300)
+    assert result.jammed and len(result.pages) == 2
+
+
+def test_a_scan_that_hangs_is_stopped(
+    base: Path, scanner: FakeScanner, configure: Configure, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(module, "GRACE_SECONDS", 2)
+    (scanner.state / "slow").touch()
+    started = time.monotonic()
+    result = capture(base / "work", configure(capture__timeout=1).capture, "", 300)
+    assert not result.pages
+    assert time.monotonic() - started < 10
+
+
+def test_a_missing_program(base: Path, configure: Configure) -> None:
+    with pytest.raises(OSError):
+        capture(base / "work", configure(capture__command='["no-such-program"]').capture, "", 300)

@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "receipt-scan-pipeline"
+description = "Turns scanned receipts into clean PDF files"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dynamic = ["version"]
+dependencies = [
+    "numpy>=1.21",
+    "Pillow>=9.0",
+    "scipy>=1.8",
+    "img2pdf>=0.4.2",
+    "tomli>=1.2; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "mypy", "coverage"]
+
+[project.scripts]
+receiptscan = "receiptscan.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "receiptscan.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+receiptscan = ["profiles/*.toml", "messages/*.toml", "reference.md", "py.typed"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "PL", "S", "PTH", "RUF"]
+ignore = [
+    "PLR0913",  # functions with many arguments
+    "PLR2004",  # numbers in comparisons; the ones that matter are settings
+    "PLR0911",
+    "PLR0912",
+    "B905",     # zip without strict
+    "RUF009",   # option() makes dataclass fields
+    "S101",     # assert only tells the type checker what the callers make sure of
+    "S603",     # programs are always started with a list of arguments, never through a shell
+    "S607",     # and found through PATH, so that they can be anywhere
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR0915"]
+"tools/*" = ["E402"]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+mypy_path = "src"
+packages = ["receiptscan"]
+
+[[tool.mypy.overrides]]
+module = ["PIL.*", "scipy.*", "img2pdf", "tomli"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["receiptscan"]
+branch = true

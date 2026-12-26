@@ -1,0 +1,13 @@
+# Starts the desktop part of receiptscan as soon as there is a note for it.
+# Another folder for the notes (folders.events)? Then: systemctl --user edit receiptscan-desktop.path
+#   [Path]
+#   PathExistsGlob=
+#   PathExistsGlob=/other/folder/event-*.json
+[Unit]
+Description=Watch for messages from the receipt scanner
+
+[Path]
+PathExistsGlob=/var/lib/receiptscan/event-*.json
+
+[Install]
+WantedBy=graphical-session.target

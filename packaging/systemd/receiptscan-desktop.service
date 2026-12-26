@@ -1,0 +1,9 @@
+[Unit]
+Description=Show scanned receipts and messages from the scanner
+# Several receipts in a row are normal; a note that cannot be deleted is not.
+StartLimitIntervalSec=10
+StartLimitBurst=20
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/receiptscan --syslog desktop

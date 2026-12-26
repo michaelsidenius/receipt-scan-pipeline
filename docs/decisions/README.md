@@ -1,0 +1,10 @@
+# Decisions
+
+Why things are as they are. A new decision gets a new number; an old one that no longer holds stays, with a note.
+
+1. [Driver and processing are two projects](0001-driver-and-processing-apart.md)
+2. [Python with numpy instead of a shell script with ImageMagick](0002-python-and-numpy.md)
+3. [One folder per scan](0003-one-folder-per-scan.md)
+4. [Notes to the desktop are files](0004-notes-as-files.md)
+5. [Clearer, not black and white](0005-clearer-not-binary.md)
+6. [No automatic request to scan again](0006-no-automatic-rescan.md)

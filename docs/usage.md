@@ -1,0 +1,109 @@
+# Usage
+
+## Set-up
+
+### 1. Who scans
+
+The scan button is usually handled by a system service, `scanbd`, which runs as the user `saned`. Finished files and
+messages are for you. The package therefore creates two folders for members of the group `scanner`:
+
+| Folder | Contents |
+|---|---|
+| `/var/spool/receiptscan` | scans on their way; `failed/` holds those that could not be processed |
+| `/var/lib/receiptscan` | notes for the desktop, the newest PDF, the request for a fine scan |
+
+`saned` is a member already. Add yourself, then log out and in: `sudo adduser "$USER" scanner`
+
+Without logging out, or if you do not want the group, give yourself access to the folder for notes only:
+
+```bash
+sudo setfacl -m "u:$USER:rwx" -m "d:u:$USER:rwX" /var/lib/receiptscan        # package acl
+```
+
+### 2. Configuration
+
+```bash
+sudo cp /usr/share/doc/receiptscan/examples/config.toml /etc/receiptscan/config.toml
+sudoedit /etc/receiptscan/config.toml
+sudo install -d -g scanner -m 2775 /srv/scans/raw         # the folders you wrote there
+receiptscan config check
+sudo -u saned receiptscan doctor                          # as the user who scans
+```
+
+The file has no secrets and must be readable for `saned` and for you.
+
+### 3. Try it without the button
+
+`scanbd` holds the scanner, so stop it first:
+
+```bash
+sudo systemctl stop scanbd
+sudo -u saned receiptscan --verbose scan --wait
+sudo systemctl start scanbd
+```
+
+### 4. The button
+
+```bash
+sudo apt install scanbd
+sudo install -m 755 /usr/share/doc/receiptscan/examples/scan-button.sh /etc/scanbd/scripts/receiptscan.sh
+```
+
+Then, in `/etc/scanbd`:
+
+- put the action from `/usr/share/doc/receiptscan/examples/scanbd-action.conf` into `scanbd.conf`
+- `dll.conf`: the driver of your scanner must be there, and `net` must not, or scanbd will talk to itself
+
+`sudo systemctl enable scanbd && sudo systemctl restart scanbd`, and press the button.
+
+### 5. Messages and preview
+
+Every finished scan opens in your PDF viewer, and problems are shown as a message. For each user who wants that:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now receiptscan-desktop.path
+```
+
+- Another viewer: `desktop.viewer`, for example `["okular", "--unique", "{file}"]` to reuse one window. `[]` = none.
+- Another language: `desktop.language`. By default that of the desktop, if there is a translation.
+- Another folder for the notes than `/var/lib/receiptscan`: see the top of `receiptscan-desktop.path`.
+
+## Scanning
+
+- **Fine scan.** `receiptscan fine`, then scan within 15 minutes. That one scan is made at 600 dpi and takes a minute or
+  two. Only worth it for faded print.
+- **Too long.** A receipt that is longer than the scanner can read is cut off and jams. A message asks to fold it in the
+  middle, print outward, and feed the fold first. The half that is upside down is turned by itself.
+- **Files are never overwritten.** If a name is taken, the new file is called `name_2.pdf`.
+
+## Untouched scans
+
+With `folders.archive` set, every scan is also kept as it came from the scanner. After an update, or with other settings,
+all of them can be processed again:
+
+```bash
+receiptscan --set trim.margin_mm=3 reprocess --output ~/compare 20261224_183000
+python3 tools/compare_results.py ~/before ~/compare      # from the source: what can be read in each
+```
+
+`reprocess` never writes to `folders.output`; look at the result first. The archive is not cleaned up by the program.
+
+## When something goes wrong
+
+`journalctl -t receiptscan` shows every scan: how often the scanner refused, what each stage found, where the PDF went.
+`receiptscan --verbose` adds times and details.
+
+| What you see | What to do |
+|---|---|
+| "The scanner refuses to scan" | Cut its power (USB cable) for 5 seconds. Another program may hold it: `systemctl status scanbd` |
+| Nothing happens at the button | `journalctl -u scanbd`. Is the script executable, and `receiptscan config check` content? |
+| "The scan could not be finished" | The reason is in the log, for example a full disk. The scan is tried again with the next one or with `sudo -u saned receiptscan process`, three times in all, then moved to `failed/`. To try again: move it back to the folder above |
+| A page is missing | The log says why it was left out: `left out: empty` or `only logos`. See `blank` and `logo_back` in [stages.md](stages.md) |
+| Bad text recognition, pages upside down | Is your language in `processing.languages`, and its package installed? `receiptscan doctor` |
+| No messages on the desktop | `systemctl --user status receiptscan-desktop.path`; can you write to `/var/lib/receiptscan`? |
+
+## Remove
+
+`systemctl --user disable --now receiptscan-desktop.path`, put the old script back in `/etc/scanbd`, then
+`sudo apt purge receiptscan`. Scans in `/var/spool/receiptscan` and your own folders stay.

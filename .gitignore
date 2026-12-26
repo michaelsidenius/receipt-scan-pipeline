@@ -1,0 +1,15 @@
+__pycache__/
+*.egg-info/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+/build/
+/dist/
+*.deb
+# Never publish scans.
+*.pdf
+*.pnm
+*.jpg
+*.png
+!/docs/example.png

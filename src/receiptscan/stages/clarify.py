@@ -1,0 +1,104 @@
+"""Makes print clearer: faded print is strengthened, other print gets a little more contrast.
+
+A page is often faded in some places only, therefore this is decided place by place, by how
+dark the strokes are there. Faded print of thermal paper is brown and full of gaps. It shows
+best in the blue channel. The gaps are closed by a slight blur, the strokes thickened, then the
+contrast is raised. Coloured print, for example a logo, keeps its colours.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+from ..images import Floats, disk, shrink, to_pixels
+from ..model import Pixels, Sheet
+from ..settings import option
+from . import Context
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Making print clearer."""
+
+    faded_from: float = option(0.20, "Strokes up to this tone (0-1) are not faded.", minimum=0, maximum=1)
+    faded_fully: float = option(
+        0.28, "Strokes from this tone on (0-1) are strengthened fully; in between partly.", minimum=0.01, maximum=1
+    )
+    area_mm: float = option(4.0, "How big an area is judged by its average.", minimum=0.5, maximum=100)
+    colourful: float = option(
+        0.25, "Colours that differ by more than this (0-1) are kept as they are.", minimum=0, maximum=1
+    )
+    print_below: float = option(0.843, "What is darker than this (0-1) counts as print.", minimum=0, maximum=1)
+    blur_mm: float = option(0.06, "Faded print: blur that closes gaps in the strokes.", minimum=0, maximum=1)
+    thicken_mm: float = option(0.127, "Faded print: strokes grow by this on every side.", minimum=0, maximum=1)
+    faded_black: float = option(0.40, "Faded print: this tone becomes black.", minimum=0, maximum=1)
+    faded_white: float = option(0.93, "Faded print: this tone becomes white.", minimum=0.01, maximum=1)
+    black: float = option(0.12, "Other print: this tone becomes black.", minimum=0, maximum=1)
+    white: float = option(0.93, "Other print: this tone becomes white.", minimum=0.01, maximum=1)
+    darken: float = option(0.75, "Other print: gamma; below 1 makes the middle tones darker.", minimum=0.1, maximum=5)
+
+
+def _enlarge(values: Floats, image: Pixels) -> Floats:
+    height, width = image.shape[:2]
+    return np.asarray(Image.fromarray(values).resize((width, height), Image.Resampling.BILINEAR))
+
+
+def stroke_tone(image: Pixels, dpi: int, settings: Settings) -> tuple[Floats, Floats]:
+    """How dark the strokes are around each place, 0-1, and how much print there is, at half size."""
+    half = shrink(image, 2).min(2).astype(np.float32) / 255
+    printed = (half < settings.print_below).astype(np.float32)
+    # The middle of a stroke tells how dark it is; its edges are always paler.
+    core = ndimage.minimum_filter(half, size=3, mode="nearest")
+    spread = settings.area_mm * dpi / 25.4 / 2 / 2
+    amount = ndimage.gaussian_filter(printed, spread, mode="constant", truncate=2.5)
+    total = ndimage.gaussian_filter(printed * core, spread, mode="constant", truncate=2.5)
+    return total / np.maximum(amount, 1e-6), amount
+
+
+def fading(image: Pixels, dpi: int, settings: Settings) -> Floats:
+    """How much to strengthen each place: 0 = not at all, 1 = fully."""
+    tone, amount = stroke_tone(image, dpi, settings)
+    reach = max(0.01, settings.faded_fully - settings.faded_from)
+    weight = np.clip((tone - settings.faded_from) / reach, 0, 1)
+    weight[amount < 1e-4] = 0
+    small = shrink(image, 2).astype(np.float32) / 255
+    coloured = ndimage.binary_opening(small.max(2) - small.min(2) > settings.colourful, structure=np.ones((2, 2)))
+    coloured = ndimage.binary_dilation(coloured, structure=disk(3))
+    weight[coloured] = 0
+    return _enlarge(weight.astype(np.float32), image)
+
+
+def strengthen(image: Pixels, dpi: int, settings: Settings) -> Floats:
+    """The page as if all of it were faded: solid dark strokes, 0-1, without colour."""
+    blur = settings.blur_mm * dpi / 25.4
+    blue = image[:, :, 2].astype(np.float32) / 255
+    blue = ndimage.gaussian_filter(blue, blur, mode="nearest")
+    blue = ndimage.minimum_filter(blue, footprint=disk(settings.thicken_mm * dpi / 25.4), mode="nearest")
+    blue = ndimage.gaussian_filter(blue, blur, mode="nearest")
+    result: Floats = np.clip((blue - settings.faded_black) / max(0.01, settings.faded_white - settings.faded_black), 0, 1)
+    return result
+
+
+def add_contrast(image: Pixels, settings: Settings) -> Floats:
+    """Darker print and whiter paper, 0-1; colours stay."""
+    tones = (np.arange(256) / 255 - settings.black) / max(0.01, settings.white - settings.black)
+    table = (np.clip(tones, 0, 1) ** (1 / settings.darken)).astype(np.float32)
+    result: Floats = table[image]
+    return result
+
+
+def run(sheet: Sheet, settings: Settings, context: Context) -> None:
+    """See the text at the top of this file."""
+    for side in sheet.kept():
+        weight = fading(side.image, sheet.dpi, settings)
+        printed = side.image.min(2) < settings.print_below * 255
+        side.notes["faded_percent"] = round(100 * float(weight[printed].mean())) if printed.any() else 0
+        page = add_contrast(side.image, settings)
+        if weight.any():
+            strong = strengthen(side.image, sheet.dpi, settings)[:, :, None]
+            page += weight[:, :, None] * (strong - page)
+        side.image = to_pixels(page)

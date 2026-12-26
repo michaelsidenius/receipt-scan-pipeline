@@ -1,0 +1,14 @@
+# Canon imageFORMULA P-208II with the driver that comes with SANE. Its scans are too bright:
+# paper and background are both white, and pale print is lost. Better: canon-p208ii.
+
+[capture]
+command = [
+    "scanimage", "--device-name={device}", "--source=ADF Duplex", "--mode=Color",
+    "--resolution={dpi}", "--page-height={length_mm}", "-y", "{length_mm}",
+    "--format=pnm", "--batch=page_%03d.pnm",
+]
+device = "canon_dr"
+length_mm = 355.5
+
+[processing]
+stages = ["edge_shadow", "blank", "clarify", "straighten", "trim", "orientation", "order", "logo_back"]
