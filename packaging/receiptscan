@@ -11,4 +11,6 @@ sys.path.insert(0, "/usr/share/receiptscan")
 
 from receiptscan.cli import main  # noqa: E402
 
-sys.exit(main())
+# "receiptscan reprocess" starts processes that load this file again, and those must not run the command once more.
+if __name__ == "__main__":
+    sys.exit(main())

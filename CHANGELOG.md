@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.1] - 2026-12-27
+
+- `receiptscan reprocess` works again when installed from the package. Since 0.3.0 it ended with "BrokenProcessPool".
+
 ## [0.4.0] - 2026-12-27
 
 - Finished pages can be compared with the untouched scan: print that the cleaning took away is put back, and a page that

@@ -8,7 +8,7 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 odd="$work/Køb & 'salg' \$HOME"
-mkdir -p -- "$odd"/{work,output,events,paper}
+mkdir -p -- "$odd"/{work,output,events,paper,archive,again}
 echo 'raise SystemExit("a module from the current folder was loaded")' | tee "$work/json.py" "$work/numpy.py" >/dev/null
 
 PYTHONPATH="$here" python3 - "$odd/paper" <<'PYTHON'
@@ -24,6 +24,7 @@ profile = "canon-p208ii"
 work = "$odd/work"
 output = "$odd/output"
 events = "$odd/events"
+archive = "$odd/archive"
 [capture]
 command = ["cp", "--", "$odd/paper/page_001.pnm", "$odd/paper/page_002.pnm", "."]
 [processing]
@@ -43,6 +44,9 @@ import pikepdf
 with pikepdf.open(file) as pdf:
     assert "/ReceiptText" in pdf.pages[0].Resources.Font, "the PDF has no text"
 PYTHON
+# Starts processes of its own, which load the start program again.
+env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan reprocess --output "$odd/again"
+[ "$(find "$odd/again" -name '*.pdf' | wc -l)" = 1 ]
 env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan config check
 for folder in /var/spool/receiptscan /var/lib/receiptscan; do
     if command -v systemd-tmpfiles >/dev/null; then
