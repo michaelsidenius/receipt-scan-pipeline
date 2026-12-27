@@ -240,7 +240,6 @@ def test_text_is_put_over_the_right_page() -> None:
     ]
     after = layer.add_text(before, texts)
     assert written(after) == [[WORDS + " ", "3,20"], [], ["?-"]]
-    assert after == layer.add_text(before, texts), "the same input gives the same file"
     with pytest.raises(ValueError, match="3"):
         layer.add_text(before, texts[:1])
 

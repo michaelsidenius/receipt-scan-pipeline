@@ -102,7 +102,7 @@ def _place(span: Span, last_in_line: bool, page: tuple[float, float, float, floa
 def add_text(data: bytes, pages: Sequence[PageText]) -> bytes:
     """The PDF ``data`` with the text of its pages, given in the same order.
 
-    Raises ValueError if the numbers of pages differ. The same input always gives the same file.
+    Raises ValueError if the numbers of pages differ.
     """
     with pikepdf.open(io.BytesIO(data)) as pdf:
         if len(pdf.pages) != len(pages):
@@ -120,5 +120,5 @@ def add_text(data: bytes, pages: Sequence[PageText]) -> bytes:
             page.contents_add(b"q\n", prepend=True)
             page.contents_add(b"\nQ\n" + content.encode("ascii"))
         result = io.BytesIO()
-        pdf.save(result, deterministic_id=True)
+        pdf.save(result)
         return result.getvalue()

@@ -163,12 +163,9 @@ def test_a_job_tried_again_is_shown_once(base: Path, scanner: FakeScanner, with_
     config = with_ai()
     scanner.feed(Receipt())
     assert workflow.scan(config)
-    (base / "output").chmod(0o500)
-    try:
-        assert not workflow.process_pending(config)
-        assert not workflow.process_pending(config)
-    finally:
-        (base / "output").chmod(0o700)
+    (base / "output").rename(base / "away")  # as if a disk were missing
+    assert not workflow.process_pending(config)
+    assert not workflow.process_pending(config)
     assert [note.kind for note in events.take(config.folders.events)] == ["finished", "failed", "failed"]
 
 
