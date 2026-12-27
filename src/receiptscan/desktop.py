@@ -24,7 +24,7 @@ from .settings import Config
 
 log = logging.getLogger("receiptscan")
 
-STANDING = {"too_long", "jam", "rejected", "failed"}
+STANDING = {"too_long", "cut_off", "jam", "rejected", "failed"}
 """Messages that stay until something is done about them."""
 TIMEOUT = 20
 

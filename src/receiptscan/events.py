@@ -17,7 +17,18 @@ from .delivery import write_complete
 
 log = logging.getLogger("receiptscan")
 
-KINDS = ("finished", "fine_started", "fine_finished", "too_long", "jam", "no_paper", "rejected", "failed", "look_at")
+KINDS = (
+    "finished",
+    "fine_started",
+    "fine_finished",
+    "too_long",
+    "cut_off",
+    "jam",
+    "no_paper",
+    "rejected",
+    "failed",
+    "look_at",
+)
 FINE_REQUEST = "fine-request"
 PREVIEW = "latest.pdf"
 """A copy of the newest PDF: the original may be collected by another program at once."""

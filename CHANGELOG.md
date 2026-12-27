@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0] - 2026-12-27
+
+After the first invoices of A4 size:
+
+- Fields with a pale colour, as invoices have behind their table, become clean and white. Before, the grain of the colour
+  was taken for faded print and made dark (`tone.darkest_tint`, `tone.tint_from`).
+- Print on a grey bar stays readable: the bar is no longer made black in places (`clarify.bar_mm`).
+- Punched holes become white, so an empty back with holes is left out (`paper.hole_spacing_mm`).
+- A message says so if the scanner stopped before the paper ended, as it can with paper that went in askew
+  (`paper.end_visible`, on for the Canon P-208II).
+- Items without tax that make the total together with the tax are no longer doubtful.
+
 ## [0.2.0] - 2026-12-27
 
 - PDF files can be made searchable, by tesseract or by an AI service of your choice, which also finds shop, date, items,

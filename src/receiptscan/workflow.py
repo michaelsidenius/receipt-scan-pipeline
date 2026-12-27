@@ -86,6 +86,17 @@ def too_long(folder: Path, job: Job, config: Config) -> bool:
     return any(has_print(pipeline.read_image(folder / page)[tail:], job.dpi) for page in job.pages)
 
 
+def cut_off(folder: Path, job: Job, sheets: Iterable[Sheet], config: Config) -> bool:
+    """Whether the scanner stopped before the paper ended, as it can with paper that went in askew.
+
+    At the full length of a scan that is no fault: a receipt that just fits has no room below it.
+    """
+    if not any(sheet.cut_off for sheet in sheets):
+        return False
+    full = config.capture.length_mm / 25.4 * job.dpi * config.capture.too_long_percent / 100
+    return any(len(pipeline.read_image(folder / page)) < full for page in job.pages)
+
+
 def has_print(image: Pixels, dpi: int) -> bool:
     """Whether there is print on a piece of an untouched scan, whatever the tone of its paper."""
     if not image.size:
@@ -123,12 +134,17 @@ def description(job: Job, pages: Iterable[str]) -> bytes:
     return (json.dumps({**dataclasses.asdict(job), "pages": list(pages)}, indent=2) + "\n").encode()
 
 
-def make_pages(folder: Path, job: Job, config: Config) -> list[Page]:
-    """The finished pages of a job, in the order of the PDF."""
+def make_sheets(folder: Path, job: Job, config: Config) -> list[Sheet]:
+    """The sheets of a job, processed."""
     sheets = pipeline.load_sheets([folder / page for page in job.pages], job.dpi, job.duplex, config)
     for sheet in sheets:
         pipeline.process(sheet, config)
-    return pages_of(sheets)
+    return sheets
+
+
+def make_pages(folder: Path, job: Job, config: Config) -> list[Page]:
+    """The finished pages of a job, in the order of the PDF."""
+    return pages_of(make_sheets(folder, job, config))
 
 
 def pages_of(sheets: Iterable[Sheet]) -> list[Page]:
@@ -181,7 +197,8 @@ def process(folder: Path, config: Config) -> Path:
         archive(folder, job, config)
     except OSError as error:
         log.warning("scan %s is not in the archive: %s", job.id, error)
-    pages = make_pages(folder, job, config)
+    sheets = make_sheets(folder, job, config)
+    pages = pages_of(sheets)
     data = make_pdf(pages, job, config)
     # Reading the text can take some seconds more, and nobody should wait for that to see the page.
     if jobs.first_time(folder, "shown"):
@@ -195,6 +212,9 @@ def process(folder: Path, config: Config) -> Path:
     if too_long(folder, job, config):
         log.warning("scan %s: the paper was too long, the end is missing", job.id)
         send(config.folders.events, Event("too_long", job.id, target.name))
+    elif cut_off(folder, job, sheets, config):
+        log.warning("scan %s: the scanner stopped too early, the end is missing", job.id)
+        send(config.folders.events, Event("cut_off", job.id, target.name))
     elif reading and config.text.message:
         doubtful = tuple(doubt.detail for doubt in reading.doubts if doubt.detail in ASK_ABOUT)
         if doubtful:

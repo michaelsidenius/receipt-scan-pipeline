@@ -92,6 +92,64 @@ def test_print_becomes_dark_on_white(ink: int) -> None:
     assert (sheet.sides[0].notes["faded_percent"] > 50) == (ink == 130)
 
 
+CLEANING = ["paper", "shine_through", "tone", "blank", "clarify"]
+
+
+@pytest.mark.parametrize("tint", [(215, 205, 125), (125, 200, 215), (215, 150, 160)], ids=["yellow", "blue", "pink"])
+def test_a_tinted_field_becomes_white(tint: tuple[int, int, int]) -> None:
+    lines = [line for line in synthetic.FRONT if "besøget" not in line]
+    page = run(sheet_of(Receipt(front=lines, tint=tint)), [*CLEANING, "trim", "orientation"], processing__languages="eng")
+    image = page.sides[0].image
+    assert (image.min(2) > 250).mean() > 0.9, "no grain and no colour is left, also not at the edge of the field"
+    assert "273,45" in text_of(page.sides[0]), "the print is"
+
+
+def test_print_on_a_grey_bar_can_be_read() -> None:
+    front = [f"Vare {number}" for number in range(8)]
+    side = run(sheet_of(Receipt(front=front, header=True)), CLEANING).sides[0]
+    words = " ".join(word.text for word in ocr.read_words(side.image, "eng", synthetic.DPI))
+    rows = slice(side.image.shape[0] - 185, side.image.shape[0] - 155)
+    bar = gray(side.image)[rows, 100:-100]
+    assert bar.mean() > 0.25, "the bar is grey, not black"
+    assert words.count("Vare") == 8
+
+
+def test_punched_holes_become_white() -> None:
+    receipt = Receipt(front=[], back=synthetic.BACK, holes=2, length_mm=200)
+    kept, filled = (run(sheet_of(receipt), ["paper", "tone", "blank"], paper__hole_spacing_mm=mm) for mm in (0, 80))
+    assert filled.sides[0].notes["holes"] == 2
+    ink = [float(sheet.sides[0].notes["ink_mm2"]) for sheet in (kept, filled)]  # type: ignore[arg-type]
+    assert ink[0] > 5
+    assert ink[1] < 0.5
+    assert filled.sides[0].dropped and not filled.sides[1].dropped
+
+
+@pytest.mark.parametrize(
+    ("spots_mm", "both_sides", "expected"),
+    [([50, 130], True, True), ([50, 130], False, False), ([50], True, False), ([50, 100], True, False)],
+    ids=["punched", "one side only", "single", "wrong distance"],
+)
+def test_only_punched_holes_count(spots_mm: list[int], both_sides: bool, expected: bool) -> None:
+    pages = synthetic.scan(Receipt(length_mm=180))
+    for row in map(synthetic.pixels, spots_mm):
+        pages[0][row : row + 40, 900:940] = synthetic.BACKGROUND
+        if both_sides:
+            above = row - synthetic.OFFSET_ROWS
+            pages[1][above : above + 40, synthetic.WIDTH - 940 : synthetic.WIDTH - 900] = synthetic.BACKGROUND
+    sheet = Sheet(1, [Side(f"side {n}", pipeline.without_filling(page)) for n, page in enumerate(pages, 1)], synthetic.DPI)
+    assert ("holes" in run(sheet, ["paper"]).sides[0].notes) is expected
+
+
+@pytest.mark.parametrize(("angle", "stop_mm", "expected"), [(0, 0, False), (12, 0, False), (0, 70, True), (12, 70, True)])
+def test_a_scan_that_ended_too_early(angle: float, stop_mm: float, expected: bool) -> None:
+    pages = synthetic.scan(Receipt(angle=angle))
+    if stop_mm:
+        pages = synthetic.stop_early(pages, stop_mm)
+    sides = [Side(f"side {n}", pipeline.without_filling(page)) for n, page in enumerate(pages, 1)]
+    assert run(Sheet(1, sides, synthetic.DPI), ["paper"]).cut_off is expected
+    assert not run(Sheet(1, sides, synthetic.DPI), ["paper"], paper__end_visible="false").cut_off
+
+
 def test_colours_are_kept() -> None:
     receipt = Receipt(logo_back=True)
     sheet = run(sheet_of(receipt), ["paper", "shine_through", "tone", "blank", "clarify"])

@@ -5,7 +5,8 @@ For scanners that show a background around the paper that differs from it. After
 * both images show the same rectangle of paper, the second one mirrored, so that a place on
   one side is found on the other by turning the row around;
 * bare paper has the level ``PAPER_LEVEL`` in all three colours;
-* ``side.outside`` tells where there is no paper, the shadow along its edge included.
+* ``side.outside`` tells where there is no paper: around it, the shadow along its edge included, and in punched holes;
+* ``sheet.cut_off`` tells whether the scan ended before the paper did.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy import ndimage
 
-from ..images import Floats, enlarge, shrink
+from ..images import Floats, disk, enlarge, shrink
 from ..model import PAPER_LEVEL, Mask, Pixels, Sheet, Side
 from ..settings import option
 from . import Context
@@ -34,6 +35,16 @@ class Settings:
     )
     shadow_side_mm: float = option(2.0, "Width of the shadow along the long edges of the paper.", minimum=0, maximum=20)
     shadow_end_mm: float = option(1.7, "Width of the shadow at the upper and lower edge.", minimum=0, maximum=20)
+    hole_spacing_mm: float = option(
+        80,
+        "Punched holes this far apart become white (ISO 838: 80, North America: 108). 0 = leave them.",
+        minimum=0,
+        maximum=300,
+    )
+    hole_shadow_mm: float = option(2.7, "Width of the shadow in a hole.", minimum=0, maximum=20)
+    end_visible: bool = option(
+        False, "A complete scan shows some background below the paper; if there is none, its end is missing."
+    )
 
 
 WORK_DPI = 75
@@ -42,6 +53,32 @@ SMOOTH_ROWS = 41
 """Rows or columns averaged for the position of an edge: dents and curled corners are smoothed over."""
 MIN_PAPER = 60
 """Fewer rows or columns with paper (at WORK_DPI) than this are not a sheet of paper."""
+HOLE_MM = (1.5, 8.0)
+"""Smallest and largest width of the part of a hole that has the tone of the background; the rest is shadow."""
+HOLE_FROM_EDGE_MM = 16.0
+"""Punched holes are at most this far from the edge of the paper (ISO 838: 12)."""
+HOLE_TOLERANCE_MM = 2.0
+"""How far the distance of two holes can be from the expected one."""
+CUT_WIDTH = 0.75
+"""Paper as wide as this part of its usual width in the last row was cut off by the scanner, not torn off."""
+
+
+@dataclass(frozen=True)
+class Found:
+    """What is known about one side, at a lower resolution."""
+
+    outside: Mask
+    """Around the paper."""
+    background: Mask
+    """Looks like the background, wherever it is."""
+    factor: int
+    """How many pixels of the image one pixel of the masks is, in both directions."""
+
+    @property
+    def cut_off(self) -> bool:
+        """Whether the paper goes on in the last row."""
+        widths = (~self.outside).sum(1)
+        return bool(widths[-1] >= CUT_WIDTH * np.median(widths[widths > 0]))
 
 
 def _running_median(values: NDArray[np.intp]) -> NDArray[np.intp]:
@@ -61,8 +98,8 @@ def _paper_mask(small: Floats, background: float, contrast: float) -> Mask:
     return result
 
 
-def find_outside(image: Pixels, dpi: int, settings: Settings) -> tuple[Mask, int] | None:
-    """Where there is no paper, at a lower resolution, and the factor to it. None = no paper found."""
+def find_paper(image: Pixels, dpi: int, settings: Settings) -> Found | None:
+    """Tells paper from background. None = no paper found."""
     factor = max(1, round(dpi / WORK_DPI))
     paper = _paper_mask(shrink(image, factor).astype(np.float32) / 255, settings.background, settings.contrast)
     outside = np.zeros_like(paper)
@@ -82,7 +119,38 @@ def find_outside(image: Pixels, dpi: int, settings: Settings) -> tuple[Mask, int
         position = np.arange(length)
         out[lines] |= (position < first[:, None]) | (position > last[:, None])
         out[~used] = True
-    return outside, factor
+    return Found(outside, ~paper, factor)
+
+
+def find_holes(background: Mask, outside: Mask, dpi: float, settings: Settings) -> Mask:
+    """Punched holes with the shadow in them. ``background`` is True where both sides show the background.
+
+    Shaded paper can have the same tone, by chance even on both sides. So only spots count that have another one
+    at the distance of a hole punch, both near an edge of the paper. Print is lost if anything else counts.
+    """
+    scale = dpi / 25.4
+    smallest, largest = (size * scale for size in HOLE_MM)
+    labels, _ = ndimage.label(background)
+    from_edge = ndimage.distance_transform_edt(np.pad(~outside, 1))[1:-1, 1:-1]
+    spots = []
+    for number, box in enumerate(ndimage.find_objects(labels), start=1):
+        sides = [part.stop - part.start for part in box]
+        row, column = ((part.start + part.stop - 1) / 2 for part in box)
+        near = from_edge[round(row), round(column)] <= HOLE_FROM_EDGE_MM * scale
+        if smallest <= min(sides) and max(sides) <= largest and near:
+            spots.append((number, row, column))
+    paired = [
+        number
+        for number, row, column in spots
+        if any(
+            abs(np.hypot(row - other[1], column - other[2]) / scale - settings.hole_spacing_mm) <= HOLE_TOLERANCE_MM
+            for other in spots
+        )
+    ]
+    holes = np.isin(labels, paired) if paired else np.zeros_like(background)
+    # The shadow is part of the hole, but too dark for the background.
+    result: Mask = ndimage.binary_dilation(holes, structure=disk(settings.hole_shadow_mm * scale)) if paired else holes
+    return result
 
 
 def _shifted(array: NDArray[np.generic], rows: int, fill: int | bool) -> NDArray[np.generic]:
@@ -111,26 +179,17 @@ def even_brightness(side: Side) -> None:
 
 def run(sheet: Sheet, settings: Settings, context: Context) -> None:
     """See the text at the top of this file."""
-    masks: list[Mask] = []
-    for side in sheet.sides:
-        found = find_outside(side.image, sheet.dpi, settings)
-        side.notes["paper_found"] = found is not None
-        height, width = side.image.shape[:2]
-        masks.append(np.zeros((height, width), bool) if found is None else enlarge(*found, (height, width)))
-
+    found = [find_paper(side.image, sheet.dpi, settings) for side in sheet.sides]
+    for side, one in zip(sheet.sides, found):
+        side.notes["paper_found"] = one is not None
+    # The side that is read first ends first, so a scan is complete if one of them shows the end.
+    sheet.cut_off = settings.end_visible and all(one is not None and one.cut_off for one in found)
+    masks = [
+        np.zeros(side.image.shape[:2], bool) if one is None else enlarge(one.outside, one.factor, side.image.shape)
+        for side, one in zip(sheet.sides, found)
+    ]
     if len(sheet.sides) == 2 and sheet.sides[0].image.shape == sheet.sides[1].image.shape:
-        # Bring the second side to the rows of the first.
-        rows = round(settings.sensor_offset_mm * sheet.dpi / 25.4)
-        second = sheet.sides[1]
-        second.reshape(lambda image: _shifted(image, rows, round(settings.background * 255)).astype(np.uint8))
-        masks[1] = _shifted(masks[1], rows, True).astype(bool)
-        inside = ~masks[0] | ~masks[1][:, ::-1]
-        box = _box(inside)
-        if box:
-            mirrored = box[0], slice(inside.shape[1] - box[1].stop, inside.shape[1] - box[1].start)
-            for side, mask, cut in zip(sheet.sides, masks, (box, mirrored)):
-                side.reshape(itemgetter(cut))
-                side.outside = mask[cut]
+        _line_up(sheet, found, masks, settings)
     else:
         for side, mask in zip(sheet.sides, masks):
             single = _box(~mask)
@@ -142,6 +201,29 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
         if side.outside is None:
             side.outside = mask
         even_brightness(side)
+
+
+def _line_up(sheet: Sheet, found: list[Found | None], masks: list[Mask], settings: Settings) -> None:
+    """Brings the second side to the rows of the first, cuts out the paper, and takes out its holes."""
+    first, second = sheet.sides
+    rows = round(settings.sensor_offset_mm * sheet.dpi / 25.4)
+    second.reshape(lambda image: _shifted(image, rows, round(settings.background * 255)).astype(np.uint8))
+    masks[1] = _shifted(masks[1], rows, True).astype(bool)
+    if settings.hole_spacing_mm and found[0] is not None and found[1] is not None:
+        factor = found[0].factor
+        both = found[0].background & _shifted(found[1].background, round(rows / factor), True).astype(bool)[:, ::-1]
+        holes = find_holes(both, found[0].outside, sheet.dpi / factor, settings)
+        if holes.any():
+            large = enlarge(holes, factor, first.image.shape)
+            masks[0], masks[1] = masks[0] | large, masks[1] | large[:, ::-1]
+            first.notes["holes"] = second.notes["holes"] = int(ndimage.label(holes)[1])
+    inside = ~masks[0] | ~masks[1][:, ::-1]
+    box = _box(inside)
+    if box:
+        mirrored = box[0], slice(inside.shape[1] - box[1].stop, inside.shape[1] - box[1].start)
+        for side, mask, cut in zip(sheet.sides, masks, (box, mirrored)):
+            side.reshape(itemgetter(cut))
+            side.outside = mask[cut]
 
 
 def _box(inside: Mask) -> tuple[slice, slice] | None:

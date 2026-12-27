@@ -67,6 +67,12 @@ class Receipt:
     """A solid black bar below the text of the front."""
     logo_back: bool = False
     """Red logos on the back."""
+    tint: tuple[int, int, int] | None = None
+    """Colour of a field behind the text of the front, printed as fine grain."""
+    header: bool = False
+    """A grey bar of dots with print on it, as above the table of an invoice."""
+    holes: int = 0
+    """Punched holes along the left edge of the front, 80 mm apart."""
 
 
 def pixels(millimetres: float) -> int:
@@ -93,9 +99,47 @@ def draw_logos(receipt: Receipt) -> Image.Image:
     return image
 
 
+def draw_tint(image: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
+    """Lays a field over the paper with a margin around it. A weak colour has the strongest grain, as in print."""
+    paper = np.asarray(image).astype(np.float32)
+    field_of = paper[40:-40, 40:-40]
+    grain = np.random.default_rng(5).normal(0, 1, field_of.shape)
+    share = np.array(colour, dtype=np.float32) / PAPER
+    field_of *= np.clip(share + grain * (1 - share) * 0.25, 0, 1)
+    return Image.fromarray(paper.astype(np.uint8))
+
+
+def draw_header(image: Image.Image, text: str) -> None:
+    """A bar of dots across the paper, 5 mm high, near the lower end."""
+    top, height = image.height - 200, 60
+    rows, columns = np.mgrid[0:height, 0 : image.width - 120]
+    dots = np.where((rows // 2 + columns // 2) % 2, 60, 170).astype(np.uint8)
+    image.paste(Image.fromarray(np.stack([dots] * 3, 2)), (60, top))
+    ImageDraw.Draw(image).text((90, top + 8), text, font=font(38), fill=(20,) * 3)
+
+
+def hole_places(receipt: Receipt) -> list[tuple[int, int]]:
+    """The middle of each hole on the front, in pixels."""
+    first = (receipt.length_mm - 80 * (receipt.holes - 1)) / 2
+    return [(pixels(12), pixels(first + 80 * number)) for number in range(receipt.holes)]
+
+
+def _punch(paper: Image.Image, receipt: Receipt, mirrored: bool) -> Image.Image:
+    """Cuts the holes: the background is seen, and a shadow at their upper edge."""
+    radius = pixels(2.75)
+    paper = paper.convert("RGBA")
+    pen = ImageDraw.Draw(paper)
+    for column, row in hole_places(receipt):
+        middle = paper.width - 1 - column if mirrored else column
+        circle = (middle - radius, row - radius, middle + radius, row + radius)
+        pen.ellipse(circle, fill=(BACKGROUND, BACKGROUND, BACKGROUND, 255))
+        pen.arc(circle, 180, 360, fill=(70, 70, 70, 255), width=pixels(0.7))
+    return paper
+
+
 def _on_scanner(paper: Image.Image, receipt: Receipt, mirrored: bool, rows: int, offset: int) -> np.ndarray:
     angle = -receipt.angle if mirrored else receipt.angle
-    paper = paper.convert("RGBA").rotate(angle, expand=True, resample=Image.BICUBIC)
+    paper = _punch(paper, receipt, mirrored).rotate(angle, expand=True, resample=Image.BICUBIC)
     page = Image.new("RGBA", (WIDTH, rows), (BACKGROUND, BACKGROUND, BACKGROUND, 255))
     page.alpha_composite(paper, ((WIDTH - paper.width) // 2, 80 + offset))
     noise = np.random.default_rng(7).normal(0, 1.2, (rows, WIDTH, 1))
@@ -113,6 +157,10 @@ def scan(receipt: Receipt, filling: int = 200) -> list[np.ndarray]:
     front_image = draw(receipt.front, receipt)
     if receipt.bar:
         ImageDraw.Draw(front_image).rectangle((60, 1000, 800, 1150), fill=(receipt.ink,) * 3)
+    if receipt.header:
+        draw_header(front_image, "Antal   Pris   Sum")
+    if receipt.tint:
+        front_image = draw_tint(front_image, receipt.tint)
     front = np.asarray(front_image).astype(np.float32)
     back_image = draw_logos(receipt) if receipt.logo_back else draw(receipt.back, receipt)
     back = np.asarray(back_image).astype(np.float32)
@@ -125,6 +173,12 @@ def scan(receipt: Receipt, filling: int = 200) -> list[np.ndarray]:
         _on_scanner(Image.fromarray(back.astype(np.uint8)), receipt, True, rows, 0),
     ]
     return [np.pad(page, ((0, filling), (0, 0), (0, 0)), constant_values=238) for page in pages]
+
+
+def stop_early(pages: list[np.ndarray], millimetres: float) -> list[np.ndarray]:
+    """The scan as if the scanner had stopped at this height; the rest is filling."""
+    rows = pixels(millimetres)
+    return [np.pad(page[:rows], ((0, len(page) - rows), (0, 0), (0, 0)), constant_values=238) for page in pages]
 
 
 def save(pages: list[np.ndarray], folder: Path) -> tuple[str, ...]:

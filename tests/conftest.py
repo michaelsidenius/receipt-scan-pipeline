@@ -53,9 +53,10 @@ class FakeScanner:
         """Exit codes of the next calls; the last one stays."""
         (self.state / "codes").write_text(" ".join(map(str, codes)), encoding="ascii")
 
-    def feed(self, receipt: synthetic.Receipt) -> None:
-        """Puts a receipt into the feeder."""
-        synthetic.save(synthetic.scan(receipt), self.state / "paper")
+    def feed(self, receipt: synthetic.Receipt, stop_mm: float = 0) -> None:
+        """Puts a receipt into the feeder. ``stop_mm``: the scanner stops there, before the paper ends."""
+        pages = synthetic.scan(receipt)
+        synthetic.save(synthetic.stop_early(pages, stop_mm) if stop_mm else pages, self.state / "paper")
 
     def calls(self) -> list[str]:
         path = self.state / "calls"

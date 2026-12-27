@@ -29,9 +29,12 @@ of the program, the same lines can stand in `/etc/receiptscan/config.toml`.
    millimetres is `paper.sensor_offset_mm`, positive if the first image starts later. Shine-through is only removed if it
    is right.
 
-4. **Shadows** of the paper's edge: their width in `paper.shadow_side_mm` and `paper.shadow_end_mm`.
+4. **Is there always some background below the paper?** If so, set `paper.end_visible = true`: a scan in which the paper
+   goes on in the last row on both sides was cut off, and a message asks to scan it again.
 
-5. Run some receipts, look at the log, and send the profile as a pull request. `tests/test_settings.py` checks every
+5. **Shadows** of the paper's edge: their width in `paper.shadow_side_mm` and `paper.shadow_end_mm`.
+
+6. Run some receipts, look at the log, and send the profile as a pull request. `tests/test_settings.py` checks every
    profile by itself.
 
 ## Another stage

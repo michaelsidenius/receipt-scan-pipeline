@@ -76,6 +76,8 @@ class Sheet:
     number: int
     sides: list[Side]
     dpi: int
+    cut_off: bool = False
+    """The scan ended before the paper did. Set by the stage ``paper``."""
 
     def px(self, millimetres: float) -> int:
         """Millimetres in whole pixels, at least 1."""

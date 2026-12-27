@@ -12,6 +12,10 @@ text = "You do not need to scan this receipt again."
 title = "Too long: fold it and scan again"
 text = "The end of the receipt from {time} is missing. Remove the paper, fold the receipt in the middle with the print outward, and feed the fold first."
 
+[cut_off]
+title = "Cut off: scan it again"
+text = "The end of the receipt from {time} is missing, because the scanner stopped too early. Feed it straight and in the middle."
+
 [jam]
 title = "Paper jam"
 text = "Pull the paper out, smooth it, and scan it again. If that does not help: close the scanner, unplug its cable for 5 seconds, and open it again."

@@ -18,3 +18,4 @@ stages = [
 [paper]
 background = 0.745          # 190 / 255
 sensor_offset_mm = 4.83
+end_visible = true

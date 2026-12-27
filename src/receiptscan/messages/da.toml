@@ -12,6 +12,10 @@ text = "Du skal ikke scanne kvitteringen igen."
 title = "For lang: fold den og scan igen"
 text = "Bunden af kvitteringen fra kl. {time} mangler. Tag papiret ud, fold kvitteringen på midten med teksten udad, og læg den i med folden først."
 
+[cut_off]
+title = "Klippet over: scan igen"
+text = "Bunden af kvitteringen fra kl. {time} mangler, fordi scanneren stoppede for tidligt. Læg den lige og midt i."
+
 [jam]
 title = "Papirstop"
 text = "Træk papiret ud, glat det, og scan igen. Hjælper det ikke: luk scanneren, tag kablet ud i 5 sekunder, og åbn den igen."

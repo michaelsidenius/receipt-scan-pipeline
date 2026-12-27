@@ -1,7 +1,9 @@
 """Makes the paper white: outside of it, shading, stains, creases and coloured paper.
 
 The tone of the bare paper is looked for around every spot and divided out. Large printed
-areas, for example logos, have no bare paper nearby and are left as they are. Creases are
+areas, for example logos, have no bare paper nearby and are left as they are. A field with a
+pale tint, as invoices have behind their table, counts as paper and becomes white; the colour
+that is weak there is mostly noise and is replaced by what the other colours show. Creases are
 too narrow for that: they are recognised by being wider and paler than strokes of print, and
 evened out in a second pass. After that, tones that are nearly white become white.
 """
@@ -26,6 +28,12 @@ class Settings:
 
     reach_mm: float = option(3.0, "How far away bare paper is looked for.", minimum=0.5, maximum=20)
     darkest_paper: float = option(0.5, "A lightest tone nearby below this (0-1) is print, not paper.", minimum=0, maximum=1)
+    darkest_tint: float = option(
+        0.35, "The same for the weakest colour of a pale tint, for example blue on yellow paper.", minimum=0, maximum=1
+    )
+    tint_from: float = option(
+        0.12, "A colour weaker than the strongest one by this (0-1) is not trusted on tinted paper.", minimum=0, maximum=1
+    )
     crease_mm: float = option(
         1.5, "Pale marks wider than this are creases or stains, not print. 0 = leave them.", minimum=0, maximum=20
     )
@@ -38,9 +46,15 @@ class Settings:
 
 
 WORK_DPI = 37.5
+SMOOTH = 1.0
+"""Blur of the tone of the paper in pixels at WORK_DPI: steps between two tones become slopes."""
 CREASE_DPI = 75
 CREASE_RAMP = 0.08
 """Between crease and print there is no sharp limit: over this range of tones the correction fades out."""
+PALE = 0.83
+"""A tint is pale, and not coloured print, if its strongest colour reaches this part of the level of bare paper."""
+TINT_RAMP = 0.12
+"""Over this range of tones a weak colour goes from trusted to replaced."""
 
 
 def paper_tone(image: Pixels, dpi: int, settings: Settings) -> Floats:
@@ -49,10 +63,28 @@ def paper_tone(image: Pixels, dpi: int, settings: Settings) -> Floats:
     small = shrink(image, factor)
     size = 2 * max(1, round(settings.reach_mm * dpi / 25.4 / factor)) + 1
     light = ndimage.median_filter(small, size=(3, 3, 1), mode="nearest")
-    light = ndimage.maximum_filter(light, size=(size, size, 1), mode="nearest")
-    tone = ndimage.gaussian_filter(light.astype(np.float32) / 255, (2, 2, 0), mode="nearest")
-    tone[tone.min(2) < settings.darkest_paper * PAPER_LEVEL / 255] = PAPER_LEVEL / 255
-    return _resize(tone, image)
+    # Closing: print vanishes, and a tinted field keeps its exact outline, also beside white paper.
+    tone = ndimage.grey_closing(light, size=(size, size, 1), mode="nearest").astype(np.float32) / 255
+    level = PAPER_LEVEL / 255
+    weakest, strongest = tone.min(2), tone.max(2)
+    tinted = (weakest >= settings.darkest_tint * level) & (strongest >= PALE * level)
+    tone[(weakest < settings.darkest_paper * level) & ~tinted] = level
+    return _resize(ndimage.gaussian_filter(tone, (SMOOTH, SMOOTH, 0), mode="nearest"), image)
+
+
+def trusted_colours(values: Floats, tone: Floats, settings: Settings) -> Floats:
+    """The page with its colours that are weak on tinted paper replaced by the darkest of the others.
+
+    Dividing by a low tone makes the grain of the tint as strong as pale print, and ``clarify`` would darken it.
+    Print stays, because it is dark in the other colours too.
+    """
+    weak = np.clip((tone.max(2, keepdims=True) - tone - settings.tint_from) / TINT_RAMP, 0, 1)
+    if not weak.any():
+        return values
+    # The strongest colour is never weak, so there is always one to take.
+    trusted = (values + weak).min(2, keepdims=True)
+    result: Floats = values + weak * (trusted - values)
+    return result
 
 
 def crease_tone(image: Pixels, dpi: int, settings: Settings) -> Floats:
@@ -86,7 +118,8 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
         if side.outside is not None:
             image = image.copy()
             image[side.outside] = PAPER_LEVEL
-        values = image.astype(np.float32) / 255 / np.maximum(paper_tone(image, sheet.dpi, settings), 1 / 255)
+        tone = np.maximum(paper_tone(image, sheet.dpi, settings), 1 / 255)
+        values = trusted_colours(image.astype(np.float32) / 255 / tone, tone, settings)
         if settings.crease_mm:
             values /= np.maximum(crease_tone(to_pixels(values), sheet.dpi, settings), 1 / 255)
         # Only where all three colours are light, so that pure colours stay as they are.

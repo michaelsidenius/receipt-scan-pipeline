@@ -127,6 +127,23 @@ def test_too_long(base: Path, scanner: FakeScanner, configure: Configure) -> Non
     assert not workflow.too_long(short, job.read_description(short / job.DESCRIPTION), config), "a jam is not enough"
 
 
+def test_the_scanner_stopped_too_early(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    config = configure(processing__languages="eng")
+    scanner.feed(Receipt(angle=10), stop_mm=70)
+    workflow.scan(config)
+    assert workflow.process_pending(config)
+    assert len(finished(base)) == 1, "what there is, is delivered"
+    assert kinds(config) == ["finished", "cut_off"]
+
+
+def test_a_receipt_as_long_as_the_scan(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    config = configure(processing__languages="eng", capture__length_mm=70)
+    scanner.feed(Receipt(), stop_mm=70)
+    workflow.scan(config)
+    assert workflow.process_pending(config)
+    assert kinds(config) == ["finished"], "no room below the paper, and no jam: it just fits"
+
+
 def test_a_scan_that_cannot_be_processed(base: Path, scanner: FakeScanner, configure: Configure) -> None:
     config = configure(processing__attempts=2)
     scanner.feed(Receipt())
