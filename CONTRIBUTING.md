@@ -8,8 +8,8 @@ Profiles for other scanners and translations are especially welcome: [docs/exten
 ## Changing the code
 
 ```bash
-sudo apt install python3-numpy python3-pil python3-scipy python3-img2pdf python3-pikepdf python3-pytest tesseract-ocr \
-     fonts-dejavu-core shellcheck
+sudo apt install python3-numpy python3-pil python3-scipy python3-img2pdf python3-pikepdf python3-pytest \
+     python3-pytest-xdist tesseract-ocr fonts-dejavu-core shellcheck
 pip install ruff mypy            # in a virtual environment made with --system-site-packages
 scripts/check.sh                 # style, types, tests
 PYTHONPATH=src python3 -m receiptscan --help
