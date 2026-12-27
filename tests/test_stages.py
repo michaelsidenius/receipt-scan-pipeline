@@ -206,3 +206,16 @@ def test_words_from_text_recognition() -> None:
     image = Image.new("RGB", (800, 200), "white")
     words = ocr.read_words(np.asarray(image), "eng", 300)
     assert words == [] or all(isinstance(word, Word) for word in words)
+
+
+def test_the_natural_image_stays_in_step() -> None:
+    """Every stage that turns or cuts the page does the same to the image with the scanner's own tones."""
+    sheet = sheet_of(Receipt(angle=5, ink=110, back=synthetic.BACK, shine=0.15))
+    pipeline.process(sheet, CONFIG)
+    assert len(sheet.kept()) == 2
+    for side in sheet.kept():
+        assert side.natural.shape == side.image.shape
+        clean, natural = gray(side.image), gray(side.natural)
+        ink = clean < 0.6
+        assert natural[ink].mean() > clean[ink].mean() + 0.1, "only the clean page was made darker"
+        assert natural[ink].mean() < natural[~ink].mean() - 0.2, "print is in the same places in both"

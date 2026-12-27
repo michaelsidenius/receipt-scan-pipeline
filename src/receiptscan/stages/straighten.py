@@ -7,6 +7,7 @@ dark and light from the top of the page to the bottom.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 from numpy.typing import NDArray
@@ -63,5 +64,5 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
         angle = find_angle(side.image, sheet.dpi, settings)
         side.notes["angle"] = round(angle, 2)
         if abs(angle) >= settings.min_degrees:
-            side.image = rotate(side.image, angle)
+            side.reshape(partial(rotate, degrees=angle))
             side.outside = None

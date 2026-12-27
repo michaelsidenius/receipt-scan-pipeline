@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -36,6 +37,7 @@ class Side:
     name: str
     """For messages, for example ``sheet 1 side 2``."""
     image: Pixels
+    """The page as it will be in the PDF. Stages that change its tones replace it."""
     outside: Mask | None = None
     """True where there is no paper. Set by the stage ``paper``; None = unknown."""
     words: list[Word] = field(default_factory=list)
@@ -44,6 +46,22 @@ class Side:
     """Why this side is left out of the PDF; empty = it is not."""
     notes: dict[str, object] = field(default_factory=dict)
     """What the stages measured and did, for the log and for tests."""
+    natural: Pixels = field(init=False)
+    """The same piece of paper in the same position as ``image``, but with the tones of the scanner.
+    Traces of faded print that the cleaning removes are still there, which helps a text reader."""
+
+    def __post_init__(self) -> None:
+        self.natural = self.image
+
+    def reshape(self, change: Callable[[Pixels], Pixels]) -> None:
+        """Turns, cuts or moves the page: does the same to ``image`` and ``natural``.
+
+        ``change`` must depend on the position of pixels only, not on their tones. ``outside`` is not
+        changed; a stage that has no new one for it sets it to None.
+        """
+        same = self.natural is self.image
+        self.image = change(self.image)
+        self.natural = self.image if same else change(self.natural)
 
 
 @dataclass

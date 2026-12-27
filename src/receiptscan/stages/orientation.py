@@ -12,8 +12,7 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-
-import numpy as np
+from functools import partial
 
 from ..images import rotate
 from ..model import Sheet, Side, Word
@@ -109,4 +108,4 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
         side.notes["scores"] = {degrees: round(value) for degrees, value in sorted(scores.items())}
         side.notes["clear_words"] = clear_words(side.words, settings.word_confidence)
         if turn:
-            side.image = np.ascontiguousarray(rotate(side.image, turn))
+            side.reshape(partial(rotate, degrees=turn))

@@ -11,6 +11,7 @@ For scanners that show a background around the paper that differs from it. After
 from __future__ import annotations
 
 from dataclasses import dataclass
+from operator import itemgetter
 
 import numpy as np
 from numpy.typing import NDArray
@@ -121,19 +122,21 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
         # Bring the second side to the rows of the first.
         rows = round(settings.sensor_offset_mm * sheet.dpi / 25.4)
         second = sheet.sides[1]
-        second.image = _shifted(second.image, rows, round(settings.background * 255)).astype(np.uint8)
+        second.reshape(lambda image: _shifted(image, rows, round(settings.background * 255)).astype(np.uint8))
         masks[1] = _shifted(masks[1], rows, True).astype(bool)
         inside = ~masks[0] | ~masks[1][:, ::-1]
         box = _box(inside)
         if box:
             mirrored = box[0], slice(inside.shape[1] - box[1].stop, inside.shape[1] - box[1].start)
             for side, mask, cut in zip(sheet.sides, masks, (box, mirrored)):
-                side.image, side.outside = side.image[cut], mask[cut]
+                side.reshape(itemgetter(cut))
+                side.outside = mask[cut]
     else:
         for side, mask in zip(sheet.sides, masks):
             single = _box(~mask)
             if single:
-                side.image, side.outside = side.image[single], mask[single]
+                side.reshape(itemgetter(single))
+                side.outside = mask[single]
 
     for side, mask in zip(sheet.sides, masks):
         if side.outside is None:

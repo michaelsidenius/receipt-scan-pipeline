@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
+from operator import itemgetter
 
 from ..images import border, ink_box
 from ..model import Sheet
@@ -25,7 +27,7 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
     for side in sheet.kept():
         box = ink_box(side.image.min(2) < settings.print_below * 255)
         if box and all(part.stop - part.start >= smallest for part in box):
-            side.image = side.image[box]
+            side.reshape(itemgetter(box))
         if settings.margin_mm:
-            side.image = border(side.image, sheet.px(settings.margin_mm))
+            side.reshape(partial(border, width=sheet.px(settings.margin_mm)))
         side.outside = None
