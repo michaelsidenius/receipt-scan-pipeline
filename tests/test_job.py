@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import fcntl
 import json
 import os
 import subprocess
@@ -16,6 +17,26 @@ from receiptscan.job import Job
 
 NOW = datetime.datetime(2026, 12, 24, 18, 30, 0)
 JOB = Job("20261224_183000", ("page_001.pnm", "page_002.pnm"), 300, profile="canon-p208ii")
+
+
+def test_a_name_that_is_used_again(base: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Between opening and locking, another process finishes the job, and a new scan gets the same name."""
+    folder = jobs.create_folder(base / "work", NOW)
+    jobs.write(folder, JOB)
+    real = fcntl.flock
+
+    def slowly(handle: int, operation: int) -> None:
+        monkeypatch.setattr(fcntl, "flock", real)
+        jobs.remove(folder)
+        assert jobs.create_folder(base / "work", NOW) == folder
+        jobs.write(folder, JOB)
+        real(handle, operation)
+
+    monkeypatch.setattr(fcntl, "flock", slowly)
+    with jobs.claimed(folder) as mine:
+        assert not mine, "the lock is on the file of the old job"
+    with jobs.claimed(folder) as mine:
+        assert mine
 
 
 def test_two_scans_in_one_second(base: Path) -> None:

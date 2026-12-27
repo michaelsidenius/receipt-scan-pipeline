@@ -116,6 +116,14 @@ def abandoned(work: Path) -> list[Path]:
     return found
 
 
+def _is_still(path: Path, handle: int) -> bool:
+    """Whether the open file is the one that has this name now."""
+    try:
+        return os.path.samestat(os.fstat(handle), path.stat())
+    except FileNotFoundError:
+        return False
+
+
 @contextlib.contextmanager
 def claimed(folder: Path) -> Iterator[bool]:
     """Holds the job for this process while the block runs; gives False if another one has it or it is done.
@@ -135,8 +143,9 @@ def claimed(folder: Path) -> Iterator[bool]:
         except BlockingIOError:
             yield False
             return
-        # Finished and removed by another process just before?
-        yield (folder / DESCRIPTION).exists()
+        # Finished and removed by another process just before? The name may even be in use again, by a new scan in
+        # the same second: then the lock is on the old file and says nothing about the new one.
+        yield _is_still(folder / DESCRIPTION, handle)
     finally:
         os.close(handle)
 

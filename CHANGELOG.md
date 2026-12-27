@@ -10,6 +10,7 @@
 - `receiptscan reprocess` adds text, too.
 - The page is shown before the PDF is delivered, so reading the text delays nobody.
 - `tools/score_readings.py` compares readers and models with what really stands on the receipts.
+- Mended: a job could be done twice if a new scan got the name of one that was finished in the same second.
 - New dependency: pikepdf (img2pdf brings it along on Debian and Ubuntu).
 
 ## [0.1.1] - 2026-12-26
