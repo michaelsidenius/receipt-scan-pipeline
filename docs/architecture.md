@@ -117,7 +117,7 @@ than not at all.
 ```mermaid
 flowchart LR
     pages[page files] --> sheets[sheets with two sides]
-    sheets --> paper --> shine_through --> tone --> blank --> clarify --> straighten --> trim --> orientation --> order --> logo_back
+    sheets --> paper --> shine_through --> tone --> blank --> clarify --> pale_print --> straighten --> trim --> orientation --> order --> logo_back
     logo_back --> kept[pages of the PDF]
 ```
 
@@ -129,7 +129,9 @@ After the first stage bare paper has one fixed tone (`PAPER_LEVEL`), so all late
 scanner. Sizes in settings are millimetres on paper.
 
 Every side has two images that are turned and cut together (`Side.reshape`): `image`, which the stages clean, and
-`natural`, which keeps the tones of the scanner. The PDF shows the first; models for reading get the second.
+`natural`, which keeps the tones of the scanner. The PDF shows the first; models for reading get the second. Between `tone`
+and the first stage that moves the page there is a third, `evened`: the page as it was before nearly white became white,
+for `pale_print`.
 
 ## The text
 

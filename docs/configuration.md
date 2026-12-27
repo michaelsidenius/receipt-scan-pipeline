@@ -216,6 +216,27 @@ Stage `orientation`: what it does is described in `src/receiptscan/stages/orient
 | `sideways_words` | `5` | 0 or more | And show at least this many clear words. |
 | `word_confidence` | `60` | 0 to 100 | A clear word has at least this confidence. |
 
+## [pale_print]
+
+Drawing very pale print again.
+
+Stage `pale_print`: what it does is described in `src/receiptscan/stages/pale_print.py`.
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `pale_from` | `0.5` | 0 to 1 | Strokes from this tone on (0-1) are pale. |
+| `palest` | `0.86` | 0 to 1 | A mark that is nowhere darker than this (0-1) is not print. |
+| `faded_page` | `0.4` | 0 to 1 | A page is drawn again only if at least this part of its print is pale, 0-1. |
+| `share` | `0.2` | 0 to 1 | This part of the print nearby must be pale, 0-1. |
+| `area_mm` | `8.0` | 0.5 to 100 | How big an area is judged. |
+| `clean_paper` | `0.7` | 0 to 1 | Paper darker than this part (0-1) of the tone of clean paper is stained or tinted. |
+| `smallest_mm2` | `0.25` | 0 to 100 | Smaller marks are specks. |
+| `longest_mm` | `8.0` | 1 or more | Longer marks are creases or shadows, if they are not level lines. |
+| `specks` | `0.25` | 0 to 1 | Where specks make up more than this part of all marks (0-1), the paper is not clean. |
+| `blur_mm` | `0.06` | 0 to 1 | Blur that closes gaps in the strokes. |
+| `thicken_mm` | `0.127` | 0 to 1 | Strokes grow by this on every side. |
+| `white` | `0.93` | 0.01 to 1 | This tone becomes white. |
+
 ## [paper]
 
 Finding the paper, lining up both sides.

@@ -12,4 +12,4 @@ The parts, in the order a receipt passes them:
 ``settings`` holds every value that can be changed. ``cli`` is the command line.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

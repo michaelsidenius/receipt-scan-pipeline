@@ -17,7 +17,7 @@ from PIL import Image
 from scipy import ndimage
 
 from ..images import Floats, shrink, to_pixels
-from ..model import PAPER_LEVEL, Pixels, Sheet
+from ..model import PAPER_LEVEL, Evened, Pixels, Sheet
 from ..settings import option
 from . import Context
 
@@ -122,6 +122,7 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
         values = trusted_colours(image.astype(np.float32) / 255 / tone, tone, settings)
         if settings.crease_mm:
             values /= np.maximum(crease_tone(to_pixels(values), sheet.dpi, settings), 1 / 255)
+        side.evened = Evened(to_pixels(values), to_pixels(tone))
         # Only where all three colours are light, so that pure colours stay as they are.
         light = values.min(2) > low
         values[light] = low + (values[light] - low) * ((1 - low) / (high - low))

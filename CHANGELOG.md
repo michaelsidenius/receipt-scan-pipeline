@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0] - 2026-12-27
+
+- Receipts that are faded for the most part: print so pale that it was taken for paper is drawn again, as dark as the rest
+  (new stage `pale_print`, in the profile `canon-p208ii`). Other pages stay exactly as they were.
+
 ## [0.5.0] - 2026-12-27
 
 - Sounds for a person who looks at the scanner and not at the screen: a short ping when the paper has been read and the next

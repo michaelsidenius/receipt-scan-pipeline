@@ -57,6 +57,8 @@ class Receipt:
     back: list[str] = field(default_factory=list)
     ink: int = 30
     """Tone of the print, 0 = black."""
+    fade: float = 0.0
+    """How much of the print of the front has gone at the right edge, 0-1; less to the left, as on old thermal paper."""
     width_mm: float = 80
     length_mm: float = 120
     angle: float = 0
@@ -162,6 +164,8 @@ def scan(receipt: Receipt, filling: int = 200) -> list[np.ndarray]:
     if receipt.tint:
         front_image = draw_tint(front_image, receipt.tint)
     front = np.asarray(front_image).astype(np.float32)
+    left = 1 - receipt.fade * np.linspace(0, 1, front.shape[1], dtype=np.float32)[None, :, None]
+    front = PAPER - (PAPER - front) * left
     back_image = draw_logos(receipt) if receipt.logo_back else draw(receipt.back, receipt)
     back = np.asarray(back_image).astype(np.float32)
     if receipt.shine:

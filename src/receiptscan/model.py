@@ -35,6 +35,15 @@ class Word:
     bottom: int = 0
 
 
+@dataclass(frozen=True)
+class Evened:
+    """A page with its paper evened out, but before nearly white tones became white: very pale print is still there."""
+
+    image: Pixels
+    paper: Pixels
+    """The tone that the bare paper around each pixel had. PAPER_LEVEL = clean and not tinted."""
+
+
 @dataclass
 class Side:
     """One side of a sheet."""
@@ -45,6 +54,8 @@ class Side:
     """The page as it will be in the PDF. Stages that change its tones replace it."""
     outside: Mask | None = None
     """True where there is no paper. Set by the stage ``paper``; None = unknown."""
+    evened: Evened | None = None
+    """Set by the stage ``tone``; gone once the page is turned or cut."""
     words: list[Word] = field(default_factory=list)
     """Set by the stage ``orientation``, for the image in its final position."""
     dropped: str = ""
@@ -61,9 +72,11 @@ class Side:
     def reshape(self, change: Callable[[Pixels], Pixels]) -> None:
         """Turns, cuts or moves the page: does the same to ``image`` and ``natural``.
 
-        ``change`` must depend on the position of pixels only, not on their tones. ``outside`` is not
+        ``change`` must depend on the position of pixels only, not on their tones. ``evened`` ends here: no
+        later stage needs it. ``outside`` is not
         changed; a stage that has no new one for it sets it to None.
         """
+        self.evened = None
         same = self.natural is self.image
         self.image = change(self.image)
         self.natural = self.image if same else change(self.natural)
