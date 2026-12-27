@@ -24,8 +24,8 @@ class Captured:
     pages: tuple[str, ...]
     """File names; empty if nothing was scanned."""
     jammed: bool
-    rejected: bool
-    """The scanner refused every attempt."""
+    problem: str
+    """Why nothing was scanned: the kind of event that tells it. Empty if there are pages."""
     message: str
     """The last line the program wrote."""
 
@@ -68,6 +68,12 @@ def find_pages(folder: Path) -> tuple[str, ...]:
     )
 
 
+def problem_of(code: int, settings: Capture) -> str:
+    """What an exit code means when there is no page. Whatever is not known counts as a refusal."""
+    meanings = {"jam": settings.jam_codes, "cover_open": settings.cover_codes, "no_paper": settings.empty_codes}
+    return next((kind for kind, codes in meanings.items() if code in codes), "rejected")
+
+
 def capture(folder: Path, settings: Capture, device: str, dpi: int) -> Captured:
     """Scans all paper in the feeder into the folder.
 
@@ -86,4 +92,4 @@ def capture(folder: Path, settings: Capture, device: str, dpi: int) -> Captured:
         log.info("attempt %d: scanner refused (%s)", attempt, message)
         time.sleep(settings.retry_pause)
     log.info("scan program ended with code %d: %s; %d page(s)", code, message, len(pages))
-    return Captured(pages, code in settings.jam_codes, not pages and code in settings.retry_codes, message)
+    return Captured(pages, code in settings.jam_codes, "" if pages else problem_of(code, settings), message)

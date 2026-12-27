@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.2] - 2026-12-27
+
+After a pile of 55 receipts and invoices:
+
+- A sheet that was fed on its side is turned upright also if it holds a table: scraps of its lines were read with some
+  confidence, so the sideways positions were not tried (`orientation.sideways_share`).
+- An empty back is left out although a crease, a tear or the shadow of the paper's edge is seen on it
+  (`blank.line_length_mm`, `blank.line_width_mm`).
+- "The cover is open" is a message of its own (`capture.cover_codes`), and "No paper" is only said if the scanner
+  reports that (`capture.empty_codes`). Before, every unknown answer of the scanner was called "No paper".
+
 ## [0.4.1] - 2026-12-27
 
 - `receiptscan reprocess` works again when installed from the package. Since 0.3.0 it ended with "BrokenProcessPool".

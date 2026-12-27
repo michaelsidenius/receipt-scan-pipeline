@@ -24,6 +24,10 @@ text = "Pull the paper out, smooth it, and scan it again. If that does not help:
 title = "No paper"
 text = "Push the receipt in, in the middle, until the scanner feels it. Then press the button again."
 
+[cover_open]
+title = "The cover is open"
+text = "The scanner says that its cover is not closed. Press it down on both sides until it clicks. Then press the button again."
+
 [rejected]
 title = "The scanner refuses to scan"
 text = "Take the paper out, close the scanner, unplug its cable for 5 seconds, and open it again."

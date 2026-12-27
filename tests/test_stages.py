@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import synthetic
 from receiptscan import ocr, pipeline, settings, stages
@@ -76,6 +76,38 @@ def test_an_empty_side_is_left_out() -> None:
 def test_a_short_note_by_hand_is_kept() -> None:
     sheet = run(sheet_of(Receipt(back=["Gave til Ida"])), ["paper", "shine_through", "tone", "blank"])
     assert not sheet.sides[1].dropped
+
+
+def marked(marks: Sequence[tuple[float, float, float, float]]) -> Sheet:
+    """A sheet with a printed front and a back that is white but for these marks: left, top, width, height in mm."""
+    front = np.asarray(synthetic.draw(synthetic.FRONT, Receipt()))
+    back = np.full_like(front, 255)
+    for mark in marks:
+        left, top, width, height = (synthetic.pixels(value) for value in mark)
+        back[top : top + height, left : left + width] = 40
+    return Sheet(1, [Side("side 1", front), Side("side 2", back)], synthetic.DPI)
+
+
+@pytest.mark.parametrize(
+    ("marks", "empty"),
+    [
+        ([(5, 0, 30, 0.7)], True),  # the shadow of the edge
+        ([(10, 60, 50, 0.4), (30, 20, 1.3, 9)], True),  # a crease and a tear
+        ([(10, 60, 6, 2.5)], False),  # high enough to be writing
+        ([(5 + 3 * number, 40, 1, 2) for number in range(8)], False),  # letters are short
+    ],
+)
+def test_creases_are_no_print(marks: list[tuple[float, float, float, float]], empty: bool) -> None:
+    assert bool(run(marked(marks), ["blank"]).sides[1].dropped) == empty
+    assert not run(marked(marks), ["blank"], blank__line_width_mm=0).sides[1].dropped
+
+
+def test_a_leaning_crease_is_no_print() -> None:
+    sheet = marked([])
+    page = Image.fromarray(sheet.sides[1].image)
+    ImageDraw.Draw(page).line((100, 300, 700, 900), fill=(40, 40, 40), width=6)
+    sheet.sides[1].image = np.asarray(page)
+    assert run(sheet, ["blank"]).sides[1].dropped
 
 
 def test_a_sheet_with_two_empty_sides_keeps_one() -> None:
@@ -188,9 +220,17 @@ def test_upside_down() -> None:
     assert "273,45" in text_of(sheet.sides[0])
 
 
+@pytest.mark.parametrize("quarters", [1, 3])
+def test_a_page_on_its_side(quarters: int) -> None:
+    sheet = run(sheet_of(Receipt()), ["paper", "tone", "blank", "clarify", "trim"])
+    sheet.sides[0].image = np.rot90(sheet.sides[0].image, quarters).copy()
+    run(sheet, ["orientation"])
+    assert "273,45" in text_of(sheet.sides[0])
+
+
 def words(clear: int, unclear: int, confidence: float) -> list[Word]:
-    """A reading with some clear words and some of low confidence."""
-    return [Word("Total", 80)] * clear + [Word("Tptal", confidence)] * unclear
+    """A reading with some clear words and some scraps, which are never clear, whatever their confidence."""
+    return [Word("Total", 80)] * clear + [Word("T|", confidence)] * unclear
 
 
 @pytest.mark.parametrize(
@@ -209,6 +249,34 @@ def words(clear: int, unclear: int, confidence: float) -> list[Word]:
 def test_when_a_page_is_turned(upright: list[Word], turned: list[Word], expected: int) -> None:
     settings_ = CONFIG.stages["orientation"]
     assert orientation.choose({0: upright, 180: turned}, settings_)[0] == expected
+
+
+@pytest.mark.parametrize(
+    ("upright", "turned", "expected"),
+    [
+        (words(2, 200, 60), words(0, 40, 60), True),  # scraps of the lines of a table, read with confidence
+        (words(1, 18, 62), [], True),
+        (words(9, 4, 40), words(3, 12, 35), False),  # a back with few words
+        (words(20, 5, 40), words(0, 200, 60), False),
+        (words(3, 20, 30), words(3, 20, 30), True),
+        ([], [], True),
+    ],
+)
+def test_when_a_page_may_lie_on_its_side(upright: list[Word], turned: list[Word], expected: bool) -> None:
+    assert orientation.is_unclear([upright, turned], CONFIG.stages["orientation"]) == expected
+
+
+@pytest.mark.parametrize(
+    ("upright", "sideways", "expected"),
+    [
+        (words(0, 40, 59), words(74, 140, 50), 90),  # hardly a better average, but many more clear words
+        (words(8, 8, 25), words(0, 40, 63), 0),  # a better average, but nothing clear
+        (words(12, 30, 40), words(12, 30, 45), 0),
+    ],
+)
+def test_when_a_page_is_turned_from_its_side(upright: list[Word], sideways: list[Word], expected: int) -> None:
+    readings = {0: upright, 90: sideways, 180: [], 270: []}
+    assert orientation.choose(readings, CONFIG.stages["orientation"])[0] == expected
 
 
 def test_the_side_with_the_amounts_comes_first() -> None:

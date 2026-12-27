@@ -81,7 +81,7 @@ def test_reprocessing_gives_the_same(base: Path, scanner: FakeScanner, configure
     assert cli.main(["reprocess", "--output", str(base / "output")]) == 2
 
 
-@pytest.mark.parametrize(("code", "kind"), [(4, "rejected"), (7, "no_paper")])
+@pytest.mark.parametrize(("code", "kind"), [(4, "rejected"), (6, "jam"), (7, "no_paper"), (8, "cover_open")])
 def test_nothing_scanned(base: Path, scanner: FakeScanner, configure: Configure, code: int, kind: str) -> None:
     config = configure(capture__attempts=2)
     events.request_fine(config.folders.events)
@@ -90,13 +90,6 @@ def test_nothing_scanned(base: Path, scanner: FakeScanner, configure: Configure,
     assert kinds(config) == ["fine_started", kind]
     assert list((base / "work").iterdir()) == []
     assert events.fine_requested(config.folders.events, 15), "the request still stands"
-
-
-def test_a_jam_without_a_page(base: Path, scanner: FakeScanner, configure: Configure) -> None:
-    config = configure()
-    scanner.answer(6)
-    assert workflow.scan(config) is None
-    assert kinds(config) == ["jam"]
 
 
 def test_fine_scan(base: Path, scanner: FakeScanner, configure: Configure) -> None:

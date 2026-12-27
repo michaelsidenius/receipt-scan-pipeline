@@ -61,9 +61,8 @@ def scan(config: Config) -> Path | None:
         raise
     if not result.pages:
         # A request for a fine scan stays: it was not met.
-        kind = "rejected" if result.rejected else "jam" if result.jammed else "no_paper"
-        log.error("nothing scanned: %s (%s)", kind.replace("_", " "), result.message)
-        send(events, Event(kind, folder.name))
+        log.error("nothing scanned: %s (%s)", result.problem.replace("_", " "), result.message)
+        send(events, Event(result.problem, folder.name))
         jobs.remove(folder)
         return None
     clear_fine_request(events)

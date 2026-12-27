@@ -25,6 +25,7 @@ KINDS = (
     "cut_off",
     "jam",
     "no_paper",
+    "cover_open",
     "rejected",
     "failed",
     "look_at",

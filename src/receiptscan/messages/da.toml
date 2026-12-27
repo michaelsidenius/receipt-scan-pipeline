@@ -24,6 +24,10 @@ text = "Træk papiret ud, glat det, og scan igen. Hjælper det ikke: luk scanner
 title = "Der er ikke papir i"
 text = "Skub kvitteringen ind på midten, til scanneren tager fat. Tryk så på knappen igen."
 
+[cover_open]
+title = "Dækslet er åbent"
+text = "Scanneren melder, at dens dæksel ikke er lukket. Tryk det ned i begge sider, til det klikker. Tryk så på knappen igen."
+
 [rejected]
 title = "Scanneren vil ikke scanne"
 text = "Tag papiret ud, luk scanneren, tag kablet ud i 5 sekunder, og åbn den igen."

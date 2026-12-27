@@ -105,6 +105,7 @@ python3 tools/compare_results.py ~/before ~/compare      # from the source: what
 
 | What you see | What to do |
 |---|---|
+| "The cover is open" | The scan program ended with code 8 (`capture.cover_codes`). Press the cover of the scanner down until it clicks |
 | "The scanner refuses to scan" | Cut its power (USB cable) for 5 seconds. Another program may hold it: `systemctl status scanbd` |
 | Nothing happens at the button | `journalctl -u scanbd`. Is the script executable, and `receiptscan config check` content? |
 | "The scan could not be finished" | The reason is in the log, for example a full disk. The scan is tried again with the next one or with `sudo -u saned receiptscan process`, three times in all, then moved to `failed/`. To try again: move it back to the folder above |

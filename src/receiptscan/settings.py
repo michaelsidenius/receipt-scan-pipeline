@@ -89,6 +89,10 @@ class Capture:
     retry_codes: tuple[int, ...] = option((4,), "Exit codes that mean: try again. scanimage: 4 = invalid argument.")
     retry_pause: float = option(0.2, "Seconds between the attempts.", minimum=0)
     jam_codes: tuple[int, ...] = option((6,), "Exit codes that mean: paper jam. scanimage: 6.")
+    cover_codes: tuple[int, ...] = option((8,), "Exit codes that mean: the cover is open. scanimage: 8.")
+    empty_codes: tuple[int, ...] = option(
+        (0, 7), "Exit codes that mean: no paper, if there is no page. scanimage: 7. Other codes count as a refusal."
+    )
     timeout: float = option(600, "Seconds after which a scan is stopped.", minimum=1)
     too_long_percent: float = option(
         92, "After a jam, print that reaches this far down the page means: the paper was too long.", minimum=1, maximum=100

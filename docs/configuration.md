@@ -51,6 +51,8 @@ Reading the paper with a scan program.
 | `retry_codes` | `[4]` | list: whole number | Exit codes that mean: try again. scanimage: 4 = invalid argument. |
 | `retry_pause` | `0.2` | 0 or more | Seconds between the attempts. |
 | `jam_codes` | `[6]` | list: whole number | Exit codes that mean: paper jam. scanimage: 6. |
+| `cover_codes` | `[8]` | list: whole number | Exit codes that mean: the cover is open. scanimage: 8. |
+| `empty_codes` | `[0, 7]` | list: whole number | Exit codes that mean: no paper, if there is no page. scanimage: 7. Other codes count as a refusal. |
 | `timeout` | `600` | 1 or more | Seconds after which a scan is stopped. |
 | `too_long_percent` | `92` | 1 to 100 | After a jam, print that reaches this far down the page means: the paper was too long. |
 
@@ -127,6 +129,8 @@ Stage `blank`: what it does is described in `src/receiptscan/stages/blank.py`.
 |---|---|---|---|
 | `ink_mm2` | `5.0` | 0 or more | A side with less print than this is empty. |
 | `ink_below` | `0.55` | 0 to 1 | Print is darker than this (0-1). |
+| `line_length_mm` | `5.0` | 0 or more | A mark of at least this length is no print but a crease, a tear or the edge of the paper, |
+| `line_width_mm` | `1.5` | 0 or more | if it fits into a strip of this width. 0 = all marks count. |
 
 ## [clarify]
 
@@ -203,7 +207,8 @@ Stage `orientation`: what it does is described in `src/receiptscan/stages/orient
 | `turn_margin` | `10` | 0 to 100 | And this much more than the page as it was. |
 | `turn_words` | `5` | 1 or more | Or it must show at least this many clear words, |
 | `turn_factor` | `2` | 1 or more | this many times as many as the page as it was, and score higher. |
-| `sideways_below` | `60` | 0 to 100 | Try the two sideways positions if the best score is below this. |
+| `sideways_below` | `60` | 0 to 100 | Try the two sideways positions if the best score is below this, |
+| `sideways_share` | `0.25` | 0 to 1 | or if less than this part of the words is clear in both upright positions (0-1). |
 | `sideways_score` | `60` | 0 to 100 | A sideways position must score at least this. |
 | `sideways_words` | `5` | 0 or more | And show at least this many clear words. |
 | `word_confidence` | `60` | 0 to 100 | A clear word has at least this confidence. |

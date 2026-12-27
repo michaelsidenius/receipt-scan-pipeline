@@ -26,7 +26,7 @@ def test_pages(base: Path, scanner: FakeScanner, configure: Configure) -> None:
     scanner.feed(Receipt())
     result = capture(base / "work", configure().capture, "-odd 'device'", 300)
     assert result.pages == ("page_001.pnm", "page_002.pnm")
-    assert not result.jammed and not result.rejected
+    assert not result.jammed and not result.problem
     assert result.message == "fake scanner: code 0"
     assert scanner.calls() == [repr(["-odd 'device'", "300", "355.5"])]
 
@@ -35,21 +35,27 @@ def test_refused_a_few_times(base: Path, scanner: FakeScanner, configure: Config
     scanner.feed(Receipt())
     scanner.answer(4, 4, 0)
     result = capture(base / "work", configure().capture, "", 300)
-    assert result.pages and not result.rejected
+    assert result.pages and not result.problem
     assert len(scanner.calls()) == 3
 
 
 def test_refused_always(base: Path, scanner: FakeScanner, configure: Configure) -> None:
     scanner.answer(4)
     result = capture(base / "work", configure(capture__attempts=3).capture, "", 300)
-    assert result.rejected and not result.pages
+    assert result.problem == "rejected" and not result.pages
     assert len(scanner.calls()) == 3
 
 
-def test_no_paper_is_not_tried_again(base: Path, scanner: FakeScanner, configure: Configure) -> None:
-    scanner.answer(7)
+@pytest.mark.parametrize(
+    ("code", "problem"),
+    [(0, "no_paper"), (6, "jam"), (7, "no_paper"), (8, "cover_open"), (9, "rejected")],
+)
+def test_other_answers_are_not_tried_again(
+    base: Path, scanner: FakeScanner, configure: Configure, code: int, problem: str
+) -> None:
+    scanner.answer(code)
     result = capture(base / "work", configure().capture, "", 300)
-    assert not result.pages and not result.rejected and not result.jammed
+    assert not result.pages and result.problem == problem
     assert len(scanner.calls()) == 1
 
 
