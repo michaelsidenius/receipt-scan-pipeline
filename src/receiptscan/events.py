@@ -18,6 +18,7 @@ from .delivery import write_complete
 log = logging.getLogger("receiptscan")
 
 KINDS = (
+    "scanned",
     "finished",
     "fine_started",
     "fine_finished",
@@ -30,6 +31,8 @@ KINDS = (
     "failed",
     "look_at",
 )
+SILENT = frozenset(("scanned", "finished"))
+"""Good news without a message: the paper is through and the next one can be fed; the PDF can be shown."""
 FINE_REQUEST = "fine-request"
 PREVIEW = "latest.pdf"
 """A copy of the newest PDF: the original may be collected by another program at once."""

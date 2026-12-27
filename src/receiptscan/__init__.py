@@ -7,9 +7,9 @@ The parts, in the order a receipt passes them:
 ``pipeline``  sends every sheet through the stages in ``stages``
 ``pdf``       puts the finished pages into one file
 ``delivery``  hands that file over to a folder that other programs watch
-``desktop``   shows the result and any message to the person at the scanner
+``desktop``   shows the result and any message to the person at the scanner, with a sound if wanted
 
 ``settings`` holds every value that can be changed. ``cli`` is the command line.
 """
 
-__version__ = "0.4.2"
+__version__ = "0.5.0"

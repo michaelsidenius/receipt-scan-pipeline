@@ -67,6 +67,10 @@ systemctl --user enable --now receiptscan-desktop.path
 ```
 
 - Another viewer: `desktop.viewer`, for example `["okular", "--unique", "{file}"]` to reuse one window. `[]` = none.
+- Sounds: `desktop.player`, for example `["pw-play", "{file}"]`, or `paplay` or `aplay` on systems without PipeWire. A short ping means
+  that the paper has been read and the next receipt can be fed. A long, low pooong means that something needs a look: a jam, no
+  paper, an open cover, a receipt that was cut off, or a total or date that could not be read for certain; the message says
+  what it is. Sounds of your own: `desktop.good_sound` and `desktop.trouble_sound`.
 - Another language: `desktop.language`. By default that of the desktop, if there is a translation.
 - Another folder for the notes than `/var/lib/receiptscan`: see the top of `receiptscan-desktop.path`.
 

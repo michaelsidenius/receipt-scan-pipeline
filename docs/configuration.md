@@ -118,6 +118,9 @@ Messages and preview for the person at the scanner (receiptscan desktop).
 |---|---|---|---|
 | `language` | `""` | text | Language of the messages, for example da. "" = the language of the desktop. |
 | `viewer` | `["xdg-open", "{file}"]` | list: text | Program that shows a finished PDF. An empty list shows nothing. |
+| `player` | `[]` | list: text | Program that plays the sounds, for example ["pw-play", "{file}"]. An empty list: no sounds. |
+| `good_sound` | `""` | path | Sound file for "scanned, feed the next one". "" = a ping of our own. |
+| `trouble_sound` | `""` | path | Sound file for "something needs a look". "" = a low pooong of our own. |
 
 ## [blank]
 

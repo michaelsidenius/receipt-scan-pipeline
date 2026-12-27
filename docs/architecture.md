@@ -34,7 +34,7 @@ flowchart LR
     delivery --> archive[(archive)]
     events --> notes[(notes)]
     notes --> desktop[desktop<br>messages/*]
-    desktop --> screen([Viewer and messages])
+    desktop --> screen([Viewer, messages, sounds])
 ```
 
 | Module | Its one job | Knows nothing about |
@@ -50,7 +50,8 @@ flowchart LR
 | `pdf` | pages into one file | where it goes |
 | `delivery` | a file appears whole or not at all, and never replaces another by accident | its contents |
 | `events` | short notes from the scanning part to the desktop part | how they are shown |
-| `desktop`, `messages/` | viewer and one message at a time, in the language of the user | scanning |
+| `desktop`, `messages/` | viewer and one message at a time, in the language of the user; which event has which sound | scanning |
+| `sounds` | computes a ping and a pooong | when they are played |
 | `workflow` | the order of all this, and what happens when a step fails | details of any step |
 | `cli` | commands, options, log, exit codes | |
 
@@ -74,6 +75,7 @@ sequenceDiagram
         S->>S: run the scan program
     end
     S->>S: write scan.json: the job is complete
+    S->>D: note: the next receipt can be fed (ping)
     S->>P: hand over
     S-->>B: done, the next receipt can be scanned
     P->>P: claim the job (lock)
@@ -88,7 +90,7 @@ sequenceDiagram
     P->>P: PDF into the output folder
     P->>D: note, if total or date is doubtful
     P->>P: delete the job folder, then look for others that wait
-    D->>You: open the PDF, or show a message, as soon as a note comes
+    D->>You: open the PDF, show a message or play a sound, as soon as a note comes
 ```
 
 ## The life of a job

@@ -50,6 +50,6 @@ def test_every_language_says_everything() -> None:
     assert {"da", "en"} <= set(messages.languages())
     for language in messages.languages():
         for kind in events.KINDS:
-            if kind != "finished":
+            if kind not in events.SILENT:
                 title, text = messages.text(language, kind, "18:30")
                 assert title and text and "{" not in title + text

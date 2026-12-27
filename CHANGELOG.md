@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] - 2026-12-27
+
+- Sounds for a person who looks at the scanner and not at the screen: a short ping when the paper has been read and the next
+  receipt can be fed, a long, low pooong when something needs a look (`desktop.player`, off by default). They are computed;
+  files of your own can be used instead (`desktop.good_sound`, `desktop.trouble_sound`).
+
 ## [0.4.2] - 2026-12-27
 
 After a pile of 55 receipts and invoices:

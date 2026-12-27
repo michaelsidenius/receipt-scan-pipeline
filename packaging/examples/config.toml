@@ -26,3 +26,4 @@ languages = "eng"                   # for Danish and English: "dan+eng" (package
 
 [desktop]
 viewer = ["xdg-open", "{file}"]     # [] = do not open finished scans
+# player = ["pw-play", "{file}"]    # a ping when the next receipt can be fed, a low pooong when something is wrong

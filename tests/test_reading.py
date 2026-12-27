@@ -77,13 +77,18 @@ def read(configure: Configure, ai_settings: dict[str, object]) -> Callable[..., 
     return lambda *arguments: cli.main([*options, "read", *arguments])
 
 
+def notes_of(config: Config) -> list[events.Event]:
+    """The notes about what became of a scan; that it was scanned is tested elsewhere."""
+    return [event for event in events.take(config.folders.events) if event.kind != "scanned"]
+
+
 def scanned(config: Config, scanner: FakeScanner, base: Path) -> tuple[Path, list[events.Event]]:
     """Scans and processes one receipt. Returns its PDF and the notes for the desktop."""
     scanner.feed(Receipt())
     assert workflow.scan(config) is not None
     assert workflow.process_pending(config)
     (finished,) = (base / "output").iterdir()
-    return finished, events.take(config.folders.events)
+    return finished, notes_of(config)
 
 
 def test_a_searchable_pdf(base: Path, scanner: FakeScanner, with_ai: Configure, fake: FakeService) -> None:
@@ -166,7 +171,7 @@ def test_a_job_tried_again_is_shown_once(base: Path, scanner: FakeScanner, with_
     (base / "output").rename(base / "away")  # as if a disk were missing
     assert not workflow.process_pending(config)
     assert not workflow.process_pending(config)
-    assert [note.kind for note in events.take(config.folders.events)] == ["finished", "failed", "failed"]
+    assert [note.kind for note in notes_of(config)] == ["finished", "failed", "failed"]
 
 
 # --- receipts that are files -------------------------------------------------

@@ -176,6 +176,11 @@ class Desktop:
     viewer: tuple[str, ...] = option(
         ("xdg-open", "{file}"), "Program that shows a finished PDF. An empty list shows nothing."
     )
+    player: tuple[str, ...] = option(
+        (), 'Program that plays the sounds, for example ["pw-play", "{file}"]. An empty list: no sounds.'
+    )
+    good_sound: Path = option(Path(), 'Sound file for "scanned, feed the next one". "" = a ping of our own.')
+    trouble_sound: Path = option(Path(), 'Sound file for "something needs a look". "" = a low pooong of our own.')
 
 
 FIXED_SECTIONS: dict[str, type[Any]] = {
@@ -229,7 +234,7 @@ def _convert(value: Any, kind: Any, where: str) -> Any:
         return tuple(_convert(item, typing.get_args(kind)[0], where) for item in value)
     if kind is Path:
         if not isinstance(value, str):
-            raise ConfigError(f"{where}: expected a folder name in quotes, got {value!r}")
+            raise ConfigError(f"{where}: expected a path in quotes, got {value!r}")
         return Path(value).expanduser() if value else Path()
     if kind is float and isinstance(value, int) and not isinstance(value, bool):
         return float(value)

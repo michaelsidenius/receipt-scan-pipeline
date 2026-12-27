@@ -70,6 +70,7 @@ def scan(config: Config) -> Path | None:
         folder,
         Job(folder.name, result.pages, dpi, config.capture.duplex, config.profile, result.jammed, fine),
     )
+    send(events, Event("scanned", folder.name))
     return folder
 
 

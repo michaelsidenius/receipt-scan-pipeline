@@ -1,8 +1,9 @@
-"""The part that runs on the desktop: shows finished scans and messages.
+"""The part that runs on the desktop: shows finished scans and messages, and plays sounds.
 
 It is started whenever the folder for notes changes (packaging/systemd), reads the notes and
 ends. There is one message at a time: a new one takes the place of the last, and a request that
-has been met is taken away, so that nothing old stays on the screen.
+has been met is taken away, so that nothing old stays on the screen. The sounds are for a person who
+looks at the scanner and not at the screen: one for "feed the next one", one for "this needs a look".
 """
 
 from __future__ import annotations
@@ -15,17 +16,20 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from . import events, messages
+from . import events, messages, sounds
 from .capture import fill_in
-from .settings import Config
+from .settings import Config, Desktop
 
 log = logging.getLogger("receiptscan")
 
 STANDING = {"too_long", "cut_off", "jam", "rejected", "failed"}
 """Messages that stay until something is done about them."""
+GOOD = {"scanned", "fine_finished"}
+TROUBLE = STANDING | {"no_paper", "cover_open", "look_at"}
+"""Which kinds of event have which sound. The others have none."""
 TIMEOUT = 20
 
 
@@ -126,8 +130,22 @@ def show_pdf(source: Path, name: str, folder: Path, viewer: tuple[str, ...]) -> 
         log.warning("cannot show %s: %s", name, error)
 
 
+def play(kinds: Iterable[str], settings: Desktop, folder: Path) -> None:
+    """Plays the sounds for these kinds of event, one after the other, each of them once."""
+    if not settings.player:
+        return
+    names = ["good" if kind in GOOD else "trouble" for kind in kinds if kind in GOOD | TROUBLE]
+    chosen = {"good": (settings.good_sound, sounds.PING), "trouble": (settings.trouble_sound, sounds.PONG)}
+    for name in dict.fromkeys(names):
+        file, bell = chosen[name]
+        if file == Path():
+            file = folder / f"{name}.wav"
+            file.write_bytes(sounds.as_wav(bell))
+        _run(fill_in(settings.player, {"file": str(file)}))
+
+
 def run(config: Config) -> None:
-    """Reads all notes and shows what they say."""
+    """Reads all notes, and shows and plays what they say."""
     folder = cache_folder()
     with _alone(folder):
         found = events.take(config.folders.events)
@@ -135,10 +153,12 @@ def run(config: Config) -> None:
         if finished:
             show_pdf(config.folders.events / events.PREVIEW, finished[-1].file, folder, config.desktop.viewer)
         message = Message(folder)
-        spoken = [event for event in found if event.kind != "finished"]
+        spoken = [event for event in found if event.kind not in events.SILENT]
         if spoken:
             language = messages.choose_language(config.desktop.language)
             last = spoken[-1]
             message.show(last.kind, *messages.text(language, last.kind, scan_time(last.scan), last.about))
         elif finished:
             message.clear()
+    # Last, because it takes a second: nothing on the screen should wait for it.
+    play((event.kind for event in found), config.desktop, folder)

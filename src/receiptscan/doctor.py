@@ -66,5 +66,7 @@ def check(config: Config) -> Iterator[tuple[bool, str]]:
         yield _reader(name, config)
     if config.mend.enabled:
         yield _mend(config)
+    if config.desktop.player:
+        yield _program(config.desktop.player[0], "sounds")
     for name in ("work", "output", "archive", "events"):
         yield _folder(name, getattr(config.folders, name))

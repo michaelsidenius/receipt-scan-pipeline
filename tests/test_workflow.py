@@ -58,7 +58,7 @@ def test_the_whole_way(base: Path, scanner: FakeScanner, configure: Configure) -
     assert len(pictures(pdf)) == 2
     assert "273,45" in text(pdf)
     assert list((base / "work").iterdir()) == [], "nothing is left"
-    assert kinds(config) == ["finished"]
+    assert kinds(config) == ["scanned", "finished"]
     assert (base / "events" / events.PREVIEW).read_bytes() == pdf.read_bytes()
     archived = sorted(path.name for path in (base / "archive").iterdir())
     assert archived == [f"receipt_{folder.name}{end}" for end in (".json", "_page_001.jpg", "_page_002.jpg")]
@@ -126,7 +126,7 @@ def test_the_scanner_stopped_too_early(base: Path, scanner: FakeScanner, configu
     workflow.scan(config)
     assert workflow.process_pending(config)
     assert len(finished(base)) == 1, "what there is, is delivered"
-    assert kinds(config) == ["finished", "cut_off"]
+    assert kinds(config) == ["scanned", "finished", "cut_off"]
 
 
 def test_a_receipt_as_long_as_the_scan(base: Path, scanner: FakeScanner, configure: Configure) -> None:
@@ -134,7 +134,7 @@ def test_a_receipt_as_long_as_the_scan(base: Path, scanner: FakeScanner, configu
     scanner.feed(Receipt(), stop_mm=70)
     workflow.scan(config)
     assert workflow.process_pending(config)
-    assert kinds(config) == ["finished"], "no room below the paper, and no jam: it just fits"
+    assert kinds(config) == ["scanned", "finished"], "no room below the paper, and no jam: it just fits"
 
 
 def test_a_scan_that_cannot_be_processed(base: Path, scanner: FakeScanner, configure: Configure) -> None:
@@ -152,7 +152,7 @@ def test_a_scan_that_cannot_be_processed(base: Path, scanner: FakeScanner, confi
     assert not first.exists()
     assert (base / "work" / job.FAILED / first.name / "page_002.pnm").exists(), "put aside, not lost"
     assert workflow.process_pending(config)
-    assert kinds(config) == ["failed", "finished", "failed"]
+    assert kinds(config) == ["scanned", "scanned", "failed", "finished", "failed"]
 
 
 def test_a_folder_that_is_missing_for_a_while(base: Path, scanner: FakeScanner, configure: Configure) -> None:

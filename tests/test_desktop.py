@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import io
 import sys
 import time
+import wave
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from receiptscan import desktop, events, messages
+from receiptscan import desktop, events, messages, sounds
 from receiptscan.events import Event
 from receiptscan.settings import Config
 
@@ -28,7 +31,7 @@ def calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[
     """Puts the recorders in front of the real programs; gives what was called since the last time."""
     folder = tmp_path / "bin"
     folder.mkdir()
-    for name in ("notify-send", "gdbus", "systemd-run"):
+    for name in ("notify-send", "gdbus", "systemd-run", "player"):
         (folder / name).write_text(RECORDER.replace("{python}", sys.executable), encoding="utf-8")
         (folder / name).chmod(0o755)
     monkeypatch.setenv("PATH", str(folder))
@@ -36,11 +39,16 @@ def calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[
     monkeypatch.setenv("LANGUAGE", "")
     monkeypatch.setenv("LC_ALL", "da_DK.UTF-8")
 
+    path = folder / "calls"
+    path.touch()
+    taken = 0
+
     def take() -> list[list[str]]:
-        path = folder / "calls"
-        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        path.unlink(missing_ok=True)
-        return [eval(line) for line in lines]  # noqa: S307 - written by the recorder above
+        # The file is only read, never deleted: a program that is not waited for may be writing to it.
+        nonlocal taken
+        lines = path.read_text(encoding="utf-8").split("\n")[:-1]
+        new, taken = lines[taken:], len(lines)
+        return [eval(line) for line in new]  # noqa: S307 - written by the recorder above
 
     return take
 
@@ -93,6 +101,49 @@ def test_a_good_scan_takes_the_message_away(
     assert shown.read_bytes() == b"%PDF"
     desktop.run(config)
     assert calls() == [], "nothing is shown twice"
+
+
+@pytest.mark.parametrize(
+    ("kinds", "expected"),
+    [
+        (["scanned"], ["good"]),
+        (["scanned", "finished", "look_at", "scanned", "jam"], ["good", "trouble"]),
+        (["cover_open"], ["trouble"]),
+        (["finished", "fine_started"], []),
+    ],
+)
+def test_sounds(
+    configure: Callable[..., Config], calls: Callable[[], list[list[str]]], kinds: list[str], expected: list[str]
+) -> None:
+    config = configure(desktop__viewer="[]", desktop__player='["player", "--", "{file}"]')
+    for kind in kinds:
+        events.send(config.folders.events, Event(kind, "20261224_183000", "a.pdf"))
+    desktop.run(config)
+    played = [Path(call[-1]) for call in calls() if call[0] == "player"]
+    assert [file.stem for file in played] == expected
+    assert all(file.read_bytes()[:4] == b"RIFF" for file in played)
+
+
+def test_a_sound_of_your_own(configure: Callable[..., Config], calls: Callable[[], list[list[str]]]) -> None:
+    changes = {"desktop__player": '["player", "{file}"]', "desktop__trouble_sound": "/some where/dør 'klokke'.oga"}
+    events.send(configure().folders.events, Event("no_paper"))
+    desktop.run(configure(**changes))
+    assert ["player", "/some where/dør 'klokke'.oga"] in calls()
+
+
+def test_no_sounds_unless_wanted(configure: Callable[..., Config], calls: Callable[[], list[list[str]]]) -> None:
+    events.send(configure().folders.events, Event("scanned"))
+    desktop.run(configure())
+    assert calls() == []
+
+
+@pytest.mark.parametrize("bell", [sounds.PING, sounds.PONG])
+def test_the_sounds_of_our_own(bell: sounds.Bell) -> None:
+    with wave.open(io.BytesIO(sounds.as_wav(bell))) as file:
+        assert file.getnframes() == pytest.approx(bell.seconds * file.getframerate(), abs=1)
+        samples = np.frombuffer(file.readframes(file.getnframes()), "<i2")
+    assert abs(samples).max() == pytest.approx(sounds.PEAK * 32767, abs=1)
+    assert samples[0] == samples[-1] == 0, "a jump would be heard as a click"
 
 
 def wait(calls: Callable[[], list[list[str]]], number: int) -> list[list[str]]:
