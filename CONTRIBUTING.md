@@ -15,6 +15,10 @@ scripts/check.sh                 # style, types, tests
 PYTHONPATH=src python3 -m receiptscan --help
 ```
 
+`scripts/test-on-clean-system.sh` tests everything from the first `apt install` to the installed package. It changes the
+system, so run it on one that you throw away: GitHub uses containers, and
+[vm-testbed](https://github.com/michaelsidenius/vm-testbed) virtual machines.
+
 - A bug fix comes with a test that fails without it.
 - Values that somebody may want to change are settings, with a description. After changing one:
   `PYTHONPATH=src python3 -m receiptscan config reference > docs/configuration.md`

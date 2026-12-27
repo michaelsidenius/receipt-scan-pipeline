@@ -10,28 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        release: ["ubuntu:22.04", "ubuntu:24.04", "debian:12"]
+        release: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:12"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container: ${{ matrix.release }}
-    env:
-      BUILD_DIR: /tmp/build
-      DEBIAN_FRONTEND: noninteractive
     steps:
-      - name: Install packages
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git python3 python3-numpy python3-pil python3-scipy \
-            python3-img2pdf python3-pikepdf python3-tomli python3-pytest python3-pytest-xdist \
-            tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - run: python3 -m pytest --numprocesses=auto
-      - name: Build and install the package
-        run: |
-          scripts/package.sh
-          apt-get install -y --no-install-recommends "$BUILD_DIR"/receiptscan_*_all.deb
-      - name: Try the installed program
-        run: tests/test_installed.sh
+      - run: scripts/test-on-clean-system.sh
 
   lint:
     runs-on: ubuntu-24.04
