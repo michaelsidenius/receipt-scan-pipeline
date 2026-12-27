@@ -19,6 +19,10 @@ languages = "eng"                   # for Danish and English: "dan+eng" (package
 # key_file = "/etc/receiptscan/ai-key"
 # lines_model = "a-model-that-sees-and-knows-positions"
 # details_model = "another-model-that-sees"
+#
+# [mend]                              # compares finished pages with the scan, and mends what the cleaning damaged
+# enabled = true
+# model = "another-model-that-sees"   # is asked about pages that may have got grain; leave it out if you do not want that
 
 [desktop]
 viewer = ["xdg-open", "{file}"]     # [] = do not open finished scans

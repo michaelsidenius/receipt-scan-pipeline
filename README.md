@@ -17,6 +17,7 @@ What happens to each receipt ([details](docs/stages.md)):
 - the side with the amounts comes first; empty backs and backs with only logos are left out
 - if you want: the text becomes searchable, and shop, date, items and total are found, by tesseract on your computer or by
   two vision models that check each other ([how](docs/text.md))
+- if you want: finished pages are compared with the untouched scan, and what the cleaning damaged is mended
 
 Scanning takes a few seconds and the rest happens in the background, so the next receipt can follow at once. Nothing is
 lost if the disk is full or the computer is switched off: a scan is kept until its PDF is delivered.

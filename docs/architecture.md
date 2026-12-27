@@ -15,6 +15,8 @@ flowchart LR
         workflow --> text[text/*<br>who reads, checks,<br>text in the PDF]
         cli --> files[files<br>receipts that are files]
         files --> text
+        workflow --> mend[mend<br>did the cleaning<br>do harm?]
+        mend --> text
         workflow --> pdf
         workflow --> delivery
         workflow --> events
@@ -43,6 +45,7 @@ flowchart LR
 | `pipeline`, `stages/` | images in, better images out | files, folders, scanners, desktop |
 | `ocr` | words and where they are, through tesseract | receipts |
 | `text/` | what stands on the pages, what is doubtful, and the text in the PDF | scanners, folders, desktop |
+| `mend` | finds harm that the stages did to a page, and mends it | which stage it was |
 | `files` | receipts from images and PDF files | how they are read |
 | `pdf` | pages into one file | where it goes |
 | `delivery` | a file appears whole or not at all, and never replaces another by accident | its contents |
@@ -78,7 +81,9 @@ sequenceDiagram
     P->>P: stages, one sheet after the other
     P->>D: PDF to look at, and a note
     opt a reader is chosen
-        P->>P: read the text, check it, put it into the PDF
+        P->>P: read the text, check it
+        P->>P: mend pages that lost print or got grain
+        P->>P: put the text into the PDF
     end
     P->>P: PDF into the output folder
     P->>D: note, if total or date is doubtful

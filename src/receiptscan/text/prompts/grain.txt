@@ -1,0 +1,4 @@
+Both images show the same side of a receipt or invoice. The first is the untouched scan. The second was cleaned by a program: the paper is made white and the print dark. Shading, creases, stains, pale background colours and print shining through from the other side may be gone. That is no fault.
+Has the cleaning made a considerable part of the page ugly? Look in the second image for grey grain, dirty grey areas or dark blotches that cover several square centimetres and are not in the first image, or are much paler there.
+Do not count: single specks and small smudges, thin lines along creases and edges, print and logos that are darker or stronger than before, and damage that the paper has in the first image, too.
+- noise: true only if there is such an area.

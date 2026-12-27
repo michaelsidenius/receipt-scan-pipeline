@@ -7,7 +7,7 @@ import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import ocr
+from . import mend, ocr
 from .settings import Config
 from .text import readers
 from .text.model import ReadError
@@ -46,6 +46,13 @@ def _reader(name: str, config: Config) -> tuple[bool, str]:
     return True, f"text by {name}: {found}"
 
 
+def _mend(config: Config) -> tuple[bool, str]:
+    try:
+        return True, f"harm by the cleaning: {mend.check(config)}"
+    except ReadError as error:
+        return False, f"harm by the cleaning: {error}"
+
+
 def check(config: Config) -> Iterator[tuple[bool, str]]:
     """One result after the other: whether it is all right, and what was looked at."""
     yield bool(config.profile), f"profile: {config.profile or 'none chosen; see receiptscan config profiles'}"
@@ -57,5 +64,7 @@ def check(config: Config) -> Iterator[tuple[bool, str]]:
         yield _languages(config.processing.languages)
     for name in config.text.readers:
         yield _reader(name, config)
+    if config.mend.enabled:
+        yield _mend(config)
     for name in ("work", "output", "archive", "events"):
         yield _folder(name, getattr(config.folders, name))

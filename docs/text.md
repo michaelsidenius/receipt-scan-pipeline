@@ -55,7 +55,8 @@ sudo -u saned receiptscan doctor                    # asks the service for its m
 **Privacy.** The images go to the service with everything on them: shops, times, habits, and usually the last digits of a
 card. Choose one whose terms you accept, or a server of your own. The key is sent to the address in `url` and nowhere
 else, only over https (http is allowed on the computer itself), and never appears in messages or the log. Neither does
-anything that stands on a receipt.
+anything that stands on a receipt. If `mend.model` is set, pages that may have been damaged by the cleaning are sent to
+the same service a second time ([why](stages.md#afterwards-did-the-cleaning-do-harm)).
 
 ## What you get
 

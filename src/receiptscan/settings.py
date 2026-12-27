@@ -145,6 +145,26 @@ class Text:
 
 
 @dataclass(frozen=True)
+class Mend:
+    """Looking for harm that the cleaning did to a page, and mending it. Needs a reader (text.readers)."""
+
+    enabled: bool = option(False, "Compare every cleaned page with the untouched one.")
+    least_left: float = option(
+        0.4, "Print is lost, and put back, where less than this part of it (0-1) is left.", minimum=0, maximum=1
+    )
+    model: str = option(
+        "",
+        "Vision model of the service in [ai] that looks at pages that may have got grain. Only those are sent to it. "
+        '"" = grain is not looked for.',
+    )
+    effort: str = option("", 'How much the model thinks first, for example none or low. "" = the service decides.')
+    question: Path = option(Path(), 'File with another question for the model. "" = the one of the program.')
+    grain_percent: float = option(
+        10, "The model is asked if this much of a page became darker beside the text.", minimum=0, maximum=100
+    )
+
+
+@dataclass(frozen=True)
 class Desktop:
     """Messages and preview for the person at the scanner (receiptscan desktop)."""
 
@@ -161,6 +181,7 @@ FIXED_SECTIONS: dict[str, type[Any]] = {
     "processing": Processing,
     "pdf": Pdf,
     "text": Text,
+    "mend": Mend,
     "desktop": Desktop,
 }
 
@@ -185,6 +206,7 @@ class Config:
     processing: Processing
     pdf: Pdf
     text: Text
+    mend: Mend
     desktop: Desktop
     stages: Mapping[str, Any]
     """Settings of every stage, by its name."""
@@ -347,7 +369,7 @@ def describe(config: Config) -> str:
     return "\n".join(lines) + "\n"
 
 
-KIND_NAMES = {str: "text", int: "whole number", float: "number", bool: "true or false", Path: "folder"}
+KIND_NAMES = {str: "text", int: "whole number", float: "number", bool: "true or false", Path: "path"}
 
 
 def reference() -> str:

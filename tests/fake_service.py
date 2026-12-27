@@ -13,11 +13,12 @@ KEY = "secret-for-tests"
 
 
 class FakeService:
-    """Set ``lines`` and ``details`` to the answers of the two models, and ``codes`` to what goes wrong first."""
+    """Set ``lines``, ``details`` and ``grain`` to the answers of the models, and ``codes`` to what goes wrong first."""
 
     def __init__(self) -> None:
         self.lines: Any = {"lines": []}
         self.details: Any = {}
+        self.grain: Any = {"noise": False}
         self.cut_off = False
         self.codes: list[int] = []
         self.location = ""
@@ -26,7 +27,7 @@ class FakeService:
         self.url = ""
 
     def answer(self, model: str) -> str:
-        content = self.lines if model == "lines-model" else self.details
+        content = {"lines-model": self.lines, "grain-model": self.grain}.get(model, self.details)
         return content if isinstance(content, str) else json.dumps(content)
 
     @contextmanager
@@ -56,7 +57,7 @@ class FakeService:
                 self.wfile.write(data)
 
             def do_GET(self) -> None:
-                data = json.dumps({"data": [{"id": "lines-model"}, {"id": "details-model"}]}).encode()
+                data = json.dumps({"data": [{"id": f"{name}-model"} for name in ("lines", "details", "grain")]}).encode()
                 self.send_response(200 if self.headers.get("Authorization") == f"Bearer {KEY}" else 401)
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()

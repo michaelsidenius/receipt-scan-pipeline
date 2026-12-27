@@ -23,6 +23,31 @@ The log line of a side shows what each stage found, for example
 A side is never judged by one property alone where a mistake would lose something: `logo_back`, for example, wants hardly
 any different words, plenty of colour, and a front that can be read. A sheet always keeps at least one side.
 
+## Afterwards: did the cleaning do harm?
+
+The stages follow rules, and a new kind of paper can break them. With `mend.enabled = true` every finished page is
+compared with the untouched one once its text was read, and mended if necessary (`src/receiptscan/mend.py`):
+
+| Harm | Found by | What happens |
+|---|---|---|
+| Print is gone | arithmetic: text was read there on the untouched page, but less than `mend.least_left` of its print is on the cleaned one | it is put back in that place |
+| Grain, dirty areas | arithmetic finds pages that became darker beside the text (`mend.grain_percent`), then a vision model looks at both images (`mend.model`) | the page is replaced by a version with white paper and darker print, but no other cleaning |
+
+It needs a [reader](text.md), best `ai`: tesseract reads the cleaned page, so it does not know what is missing there. The
+model belongs to the service in `[ai]`. Only pages with a suspicion are sent to it, hardly one in thirty, and a page stays
+as it is if there is no answer. The page may already have been shown on the desktop; the mended one is in the PDF that is
+delivered.
+
+Measured on the 72 good pages of 51 receipts, in December 2026:
+
+| | Good pages called bad | Real or made faults found |
+|---|---|---|
+| Lost print, arithmetic | 0 | the one real case, and 271 of 279 pieces of text wiped out for the test |
+| Lost print, the model alone | 7 | not the real case; earlier 2 of 6 wiped lines |
+| Grain, arithmetic alone | 2, both with big logos | 3 of 3 |
+| Grain, the model alone | 6, with a question that says what not to count; 7 with a simpler one | 3 of 3 |
+| Grain, both together | 1, one of those with a logo | 3 of 3 |
+
 ## Finding better settings
 
 1. Keep the untouched scans (`folders.archive`), ideally as `png`.

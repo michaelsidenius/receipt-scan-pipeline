@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-27
+
+- Finished pages can be compared with the untouched scan: print that the cleaning took away is put back, and a page that
+  got grain is replaced by a gentler version. Arithmetic does most of it; a vision model decides about grain. Off by
+  default, see [docs/stages.md](docs/stages.md#afterwards-did-the-cleaning-do-harm) (`[mend]`).
+
 ## [0.3.0] - 2026-12-27
 
 After the first invoices of A4 size:

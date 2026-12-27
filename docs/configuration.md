@@ -29,10 +29,10 @@ Where files are kept. Every folder must exist and be writable for the user who s
 
 | Setting | Default | Allowed | Meaning |
 |---|---|---|---|
-| `work` | `"/var/spool/receiptscan"` | folder | Scans that are being processed or could not be. |
-| `output` | `"/srv/scans"` | folder | Finished PDF files. |
-| `archive` | `""` | folder | Untouched scans, to process them again later. "" = do not keep them. |
-| `events` | `"/var/lib/receiptscan"` | folder | Notes for the desktop part, and the request for a fine scan. |
+| `work` | `"/var/spool/receiptscan"` | path | Scans that are being processed or could not be. |
+| `output` | `"/srv/scans"` | path | Finished PDF files. |
+| `archive` | `""` | path | Untouched scans, to process them again later. "" = do not keep them. |
+| `events` | `"/var/lib/receiptscan"` | path | Notes for the desktop part, and the request for a fine scan. |
 
 ## [capture]
 
@@ -94,6 +94,19 @@ Making the text of the receipts searchable, and finding shop, date and amounts.
 | `message` | `true` | true or false | A message on the desktop if total or date should be looked at. |
 | `tax_rates` | `[25, 24, 22, 21, 20, 19, 17, 10, 9, 8, 7, 6, 5.5, 5]` | list: number | Tax rates in percent. A tax that comes close to one of them without being right was misread. |
 | `max_age_years` | `15` | 1 or more | A date further back than this was misread. |
+
+## [mend]
+
+Looking for harm that the cleaning did to a page, and mending it. Needs a reader (text.readers).
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `enabled` | `false` | true or false | Compare every cleaned page with the untouched one. |
+| `least_left` | `0.4` | 0 to 1 | Print is lost, and put back, where less than this part of it (0-1) is left. |
+| `model` | `""` | text | Vision model of the service in [ai] that looks at pages that may have got grain. Only those are sent to it. "" = grain is not looked for. |
+| `effort` | `""` | text | How much the model thinks first, for example none or low. "" = the service decides. |
+| `question` | `""` | path | File with another question for the model. "" = the one of the program. |
+| `grain_percent` | `10` | 0 to 100 | The model is asked if this much of a page became darker beside the text. |
 
 ## [desktop]
 
@@ -276,13 +289,13 @@ Reader `ai`: how it works is described in `src/receiptscan/text/readers/ai.py`.
 | Setting | Default | Allowed | Meaning |
 |---|---|---|---|
 | `url` | `""` | text | Address of a service with OpenAI's chat protocol, up to /v1. https, or http on this computer. |
-| `key_file` | `""` | folder | File that holds the key of the service and nothing else. "" = no key. |
+| `key_file` | `""` | path | File that holds the key of the service and nothing else. "" = no key. |
 | `lines_model` | `""` | text | Model that copies the text. It must see images and know positions, as Qwen's do. |
 | `lines_effort` | `""` | text | How much it thinks first, for example none or low. "" = the service decides. |
 | `details_model` | `""` | text | Model that finds shop, date and amounts, best another one. "" = text only. |
 | `details_effort` | `""` | text | The same as lines_effort, for this model. |
-| `lines_question` | `""` | folder | File with another question for the text. "" = the one of the program. |
-| `details_question` | `""` | folder | File with another question for the details. "" = the one of the program. |
+| `lines_question` | `""` | path | File with another question for the text. "" = the one of the program. |
+| `details_question` | `""` | path | File with another question for the details. "" = the one of the program. |
 | `timeout` | `60` | 5 to 900 | Seconds for an answer, all attempts together. |
 | `attempts` | `3` | 1 to 10 | How often a busy service is asked. |
 | `jpeg_quality` | `90` | 50 to 100 | Quality of the images that are sent. |

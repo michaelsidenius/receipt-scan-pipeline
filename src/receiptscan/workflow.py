@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 from . import job as jobs
-from . import pdf, pipeline
+from . import mend, pdf, pipeline
 from .capture import capture
 from .delivery import write_complete
 from .events import PREVIEW, Event, clear_fine_request, fine_requested, send
@@ -160,15 +160,32 @@ def make_pdf(pages: Sequence[Page], job: Job, config: Config) -> bytes:
 
 def add_text(data: bytes, pages: Sequence[Page], job: Job, config: Config) -> tuple[bytes, Reading | None]:
     """The PDF with searchable text, and what was read. Unchanged if nobody could read it: a PDF
-    without text is better than none, whatever goes wrong here."""
+    without text is better than none, whatever goes wrong here. Pages that the cleaning did harm to
+    are mended, which needs the text, too."""
     try:
         scanned = jobs.time_of(job.id) or datetime.datetime.now()
         reading = recognise.recognise(pages, config, scanned.date())
-        return (layer.add_text(data, reading.pages), reading) if reading else (data, None)
+        if reading is None:
+            return data, None
+        if config.mend.enabled:
+            data = without_harm(data, pages, reading, job, config)
+        return layer.add_text(data, reading.pages), reading
     except Exception as error:
         log.error("scan %s stays without text: %s: %s", job.id, type(error).__name__, error)
         log.debug("details", exc_info=True)
         return data, None
+
+
+def without_harm(data: bytes, pages: Sequence[Page], reading: Reading, job: Job, config: Config) -> bytes:
+    """The PDF, made again if the cleaning did harm to a page. A failure costs only this check."""
+    try:
+        mended = mend.mend_pages(pages, reading.pages, config)
+    except Exception as error:
+        log.error("scan %s was not checked for harm: %s: %s", job.id, type(error).__name__, error)
+        log.debug("details", exc_info=True)
+        return data
+    changed = any(new is not old for new, old in zip(mended, pages))
+    return make_pdf(mended, job, config) if changed else data
 
 
 def save_reading(reading: Reading, job: Job, folder: Path) -> None:
