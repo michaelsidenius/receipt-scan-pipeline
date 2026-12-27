@@ -18,11 +18,10 @@ import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from importlib import resources
 from pathlib import Path
 
 from ...settings import option
-from .. import answers
+from .. import answers, questions
 from ..model import Details, Page, PageText, ReadError, Reading
 from ..service import Service, encode_image, read_key
 from . import Context
@@ -51,41 +50,45 @@ class Settings:
     jpeg_quality: int = option(90, "Quality of the images that are sent.", minimum=50, maximum=100)
 
 
-def _question(file: Path, name: str) -> str:
-    if file == Path():
-        return (resources.files("receiptscan.text") / "prompts" / f"{name}.txt").read_text(encoding="utf-8")
-    try:
-        return file.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as error:
-        raise ReadError(f"cannot read the question in {file}: {error}") from error
-
-
-def _service(settings: Settings) -> Service:
-    if not settings.url or not settings.lines_model:
-        raise ReadError("ai.url and ai.lines_model are not set")
+def connect(settings: Settings) -> Service:
+    """The service in the settings; nothing is sent yet. Raises ReadError if it cannot be used."""
+    if not settings.url:
+        raise ReadError("ai.url is not set")
     return Service(settings.url, read_key(settings.key_file), settings.timeout, settings.attempts)
+
+
+def require_models(settings: Settings, wanted: Sequence[str]) -> None:
+    """Asks the service whether it has these models, which costs nothing. Raises ReadError if not."""
+    offered = connect(settings).models()
+    missing = [model for model in wanted if model not in offered]
+    if missing:
+        raise ReadError(f"{settings.url} has no model {', '.join(missing)}; it has {', '.join(offered)}")
+
+
+def _require_lines_model(settings: Settings) -> None:
+    if not settings.lines_model:
+        raise ReadError("ai.lines_model is not set")
 
 
 def check(settings: Settings, context: Context) -> str:
     """Whether the service answers, accepts the key, and has the models. Costs nothing."""
-    offered = _service(settings).models()
+    _require_lines_model(settings)
     wanted = [model for model in (settings.lines_model, settings.details_model) if model]
-    missing = [model for model in wanted if model not in offered]
-    if missing:
-        raise ReadError(f"{settings.url} has no model {', '.join(missing)}; it has {', '.join(offered)}")
+    require_models(settings, wanted)
     return f"{', '.join(wanted)} at {settings.url}"
 
 
 def read(pages: Sequence[Page], settings: Settings, context: Context) -> Reading:
     """See the text at the top of this file. Without details, but with text, if only the lines succeed."""
-    service = _service(settings)
+    _require_lines_model(settings)
+    service = connect(settings)
     images = [encode_image(page.natural, settings.jpeg_quality) for page in pages]
     usage: dict[str, dict[str, float]] = {}
 
     def lines(image: str) -> tuple[PageText, dict[str, int]]:
         answer = service.ask(
             settings.lines_model,
-            _question(settings.lines_question, "lines"),
+            questions.load("lines", settings.lines_question),
             [image],
             answers.LINES_SCHEMA,
             effort=settings.lines_effort,
@@ -96,7 +99,7 @@ def read(pages: Sequence[Page], settings: Settings, context: Context) -> Reading
     def details() -> tuple[Details, dict[str, int]]:
         answer = service.ask(
             settings.details_model,
-            _question(settings.details_question, "details"),
+            questions.load("details", settings.details_question),
             images,
             answers.DETAILS_SCHEMA,
             effort=settings.details_effort,
