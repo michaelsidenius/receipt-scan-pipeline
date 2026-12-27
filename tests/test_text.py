@@ -182,6 +182,8 @@ def test_a_receipt_without_doubts() -> None:
         ({"vat": None, "items": ()}, {}),
         ({"items": (Item("Tap", Decimal("120.00")),)}, {"items": checks.DOES_NOT_ADD_UP}),
         ({"items": (Item("Tap", None),)}, {}),
+        ({"items": (Item("Tap", Decimal("200.00")), Item("Rør", Decimal("120.00")))}, {}),  # without tax, as on invoices
+        ({"items": (Item("Tap", Decimal("320.00")),), "vat": None}, {"items": checks.DOES_NOT_ADD_UP}),
         ({"date": None}, {"date": checks.MISSING}),
         ({"date": datetime.date(2026, 10, 22)}, {"date": checks.NOT_IN_TEXT}),
         ({"date": datetime.date(2027, 10, 21)}, {"date": checks.IN_THE_FUTURE}),

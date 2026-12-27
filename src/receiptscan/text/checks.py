@@ -27,11 +27,15 @@ NEAR = Decimal("0.05")
 
 
 def adds_up(details: Details) -> bool | None:
-    """Whether the items make the total. None = cannot be said."""
+    """Whether the items make the total, with or without the tax. None = cannot be said.
+
+    Till receipts have prices with tax, invoices often prices without it and add the tax at the end.
+    """
     amounts = [item.amount for item in details.items]
     if details.total is None or not amounts or None in amounts:
         return None
-    return abs(sum((amount for amount in amounts if amount is not None), Decimal(0)) - details.total) <= CENT
+    missing = details.total - sum((amount for amount in amounts if amount is not None), Decimal(0))
+    return abs(missing) <= CENT or (details.vat is not None and abs(missing - details.vat) <= CENT)
 
 
 def tax_fits(details: Details, rates: Iterable[float]) -> bool | None:
