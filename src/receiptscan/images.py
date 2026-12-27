@@ -53,6 +53,17 @@ def enlarge(mask: Mask, factor: int, shape: tuple[int, ...]) -> Mask:
     return np.pad(large, missing, mode="edge")[: shape[0], : shape[1]]
 
 
+def average_where(values: Floats, where: Mask, spread: float) -> tuple[Floats, Floats]:
+    """The average around each pixel of the values in some places only, and how many such places are near, 0-1.
+
+    ``spread`` is the standard deviation of the area that counts.
+    """
+    chosen = where.astype(np.float32)
+    amount = ndimage.gaussian_filter(chosen, spread, mode="constant", truncate=2.5)
+    total = ndimage.gaussian_filter(chosen * values, spread, mode="constant", truncate=2.5)
+    return total / np.maximum(amount, 1e-6), amount
+
+
 def rotate(image: Pixels, degrees: float) -> Pixels:
     """Turned clockwise; the image grows, and the new corners are white."""
     quarter = degrees / 90

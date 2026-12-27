@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from ..images import Floats, disk, shrink, to_pixels
+from ..images import Floats, average_where, disk, shrink, to_pixels
 from ..model import Mask, Pixels, Sheet
 from ..settings import option
 from . import Context
@@ -60,13 +60,9 @@ def _enlarge(values: Floats, image: Pixels) -> Floats:
 def stroke_tone(image: Pixels, dpi: int, settings: Settings) -> tuple[Floats, Floats]:
     """How dark the strokes are around each place, 0-1, and how much print there is, at half size."""
     half = shrink(image, 2).min(2).astype(np.float32) / 255
-    printed = (half < settings.print_below).astype(np.float32)
     # The middle of a stroke tells how dark it is; its edges are always paler.
     core = ndimage.minimum_filter(half, size=3, mode="nearest")
-    spread = settings.area_mm * dpi / 25.4 / 2 / 2
-    amount = ndimage.gaussian_filter(printed, spread, mode="constant", truncate=2.5)
-    total = ndimage.gaussian_filter(printed * core, spread, mode="constant", truncate=2.5)
-    return total / np.maximum(amount, 1e-6), amount
+    return average_where(core, half < settings.print_below, settings.area_mm * dpi / 25.4 / 2 / 2)
 
 
 def bars(image: Pixels, dpi: int, settings: Settings) -> Mask:
@@ -108,13 +104,19 @@ def fading(image: Pixels, dpi: int, settings: Settings) -> Floats:
     return _enlarge(weight.astype(np.float32), image)
 
 
-def strengthen(image: Pixels, dpi: int, settings: Settings) -> Floats:
-    """The page as if all of it were faded: solid dark strokes, 0-1, without colour."""
-    blur = settings.blur_mm * dpi / 25.4
+def solid_strokes(image: Pixels, dpi: int, blur_mm: float, thicken_mm: float) -> Floats:
+    """The blue channel, 0-1, with the gaps in faded strokes closed and the strokes thicker."""
+    blur = blur_mm * dpi / 25.4
     blue = image[:, :, 2].astype(np.float32) / 255
     blue = ndimage.gaussian_filter(blue, blur, mode="nearest")
-    blue = ndimage.minimum_filter(blue, footprint=disk(settings.thicken_mm * dpi / 25.4), mode="nearest")
-    blue = ndimage.gaussian_filter(blue, blur, mode="nearest")
+    blue = ndimage.minimum_filter(blue, footprint=disk(thicken_mm * dpi / 25.4), mode="nearest")
+    result: Floats = ndimage.gaussian_filter(blue, blur, mode="nearest")
+    return result
+
+
+def strengthen(image: Pixels, dpi: int, settings: Settings) -> Floats:
+    """The page as if all of it were faded: solid dark strokes, 0-1, without colour."""
+    blue = solid_strokes(image, dpi, settings.blur_mm, settings.thicken_mm)
     result: Floats = np.clip((blue - settings.faded_black) / max(0.01, settings.faded_white - settings.faded_black), 0, 1)
     return result
 
