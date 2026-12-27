@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import logging.handlers
+import multiprocessing
 import os
 import re
 import sys
@@ -143,7 +144,8 @@ def _reprocess(config: settings.Config, options: argparse.Namespace) -> int:
         raise settings.ConfigError("--output must not be folders.output: compare the results first")
     todo = [(job, options) for job in find_archived(config.folders.archive, options.scans, options.dpi, config)]
     failed = 0
-    with ProcessPoolExecutor(max(1, options.jobs)) as pool:
+    # Fresh processes: a copy of one that has threads can wait for ever for a lock that nobody holds any more.
+    with ProcessPoolExecutor(max(1, options.jobs), mp_context=multiprocessing.get_context("spawn")) as pool:
         for line in pool.map(_reprocess_one, todo):
             print(line)
             failed += "FAILED" in line

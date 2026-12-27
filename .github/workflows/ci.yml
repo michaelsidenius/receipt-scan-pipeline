@@ -12,6 +12,7 @@ jobs:
       matrix:
         release: ["ubuntu:22.04", "ubuntu:24.04", "debian:12"]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: ${{ matrix.release }}
     env:
       BUILD_DIR: /tmp/build
