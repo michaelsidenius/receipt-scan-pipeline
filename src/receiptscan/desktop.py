@@ -139,6 +139,6 @@ def run(config: Config) -> None:
         if spoken:
             language = messages.choose_language(config.desktop.language)
             last = spoken[-1]
-            message.show(last.kind, *messages.text(language, last.kind, scan_time(last.scan)))
+            message.show(last.kind, *messages.text(language, last.kind, scan_time(last.scan), last.about))
         elif finished:
             message.clear()

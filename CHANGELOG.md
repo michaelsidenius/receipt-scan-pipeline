@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0] - 2026-12-27
+
+- PDF files can be made searchable, by tesseract or by an AI service of your choice, which also finds shop, date, items,
+  total and tax. Off by default. See [docs/text.md](docs/text.md).
+- Details that nothing confirms are marked as doubtful, and a message asks to look at the receipt if it is the total or
+  the date.
+- `receiptscan read` does the same for photos and for PDF files made of images.
+- `receiptscan reprocess` adds text, too.
+- The page is shown before the PDF is delivered, so reading the text delays nobody.
+- `tools/score_readings.py` compares readers and models with what really stands on the receipts.
+- New dependency: pikepdf (img2pdf brings it along on Debian and Ubuntu).
+
 ## [0.1.1] - 2026-12-26
 
 After the first receipts scanned with the button:

@@ -7,12 +7,13 @@ own, so that the next receipt can be fed at once.
 from __future__ import annotations
 
 import dataclasses
+import datetime
 import io
 import json
 import logging
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -25,8 +26,10 @@ from .delivery import write_complete
 from .events import PREVIEW, Event, clear_fine_request, fine_requested, send
 from .images import shrink
 from .job import Job
-from .model import Pixels
+from .model import Pixels, Sheet
 from .settings import Config
+from .text import layer, recognise
+from .text.model import Page, Reading
 
 log = logging.getLogger("receiptscan")
 
@@ -34,6 +37,8 @@ PRINT_TONE = 0.7
 """Print is darker than the paper around it by this factor at least."""
 PRINT_MM2 = 3.0
 """This much of it is more than a crease or a speck: about one word."""
+ASK_ABOUT = ("total", "date")
+"""The person at the scanner is asked to look at these details if they are doubtful."""
 
 
 def scan(config: Config) -> Path | None:
@@ -118,13 +123,55 @@ def description(job: Job, pages: Iterable[str]) -> bytes:
     return (json.dumps({**dataclasses.asdict(job), "pages": list(pages)}, indent=2) + "\n").encode()
 
 
-def make_pdf(folder: Path, job: Job, config: Config) -> bytes:
-    """The finished PDF of a job."""
+def make_pages(folder: Path, job: Job, config: Config) -> list[Page]:
+    """The finished pages of a job, in the order of the PDF."""
     sheets = pipeline.load_sheets([folder / page for page in job.pages], job.dpi, job.duplex, config)
     for sheet in sheets:
         pipeline.process(sheet, config)
-    pages = [(side.image, sheet.dpi) for sheet in sheets for side in sheet.kept()]
-    return pdf.make_pdf(pages, config.pdf.jpeg_quality, job.id, jobs.time_of(job.id))
+    return pages_of(sheets)
+
+
+def pages_of(sheets: Iterable[Sheet]) -> list[Page]:
+    """The sides that are kept."""
+    return [Page(side.image, side.natural, sheet.dpi) for sheet in sheets for side in sheet.kept()]
+
+
+def make_pdf(pages: Sequence[Page], job: Job, config: Config) -> bytes:
+    """The PDF of these pages, still without text."""
+    images = [(page.image, page.dpi) for page in pages]
+    return pdf.make_pdf(images, config.pdf.jpeg_quality, job.id, jobs.time_of(job.id))
+
+
+def add_text(data: bytes, pages: Sequence[Page], job: Job, config: Config) -> tuple[bytes, Reading | None]:
+    """The PDF with searchable text, and what was read. Unchanged if nobody could read it: a PDF
+    without text is better than none, whatever goes wrong here."""
+    try:
+        scanned = jobs.time_of(job.id) or datetime.datetime.now()
+        reading = recognise.recognise(pages, config, scanned.date())
+        return (layer.add_text(data, reading.pages), reading) if reading else (data, None)
+    except Exception as error:
+        log.error("scan %s stays without text: %s: %s", job.id, type(error).__name__, error)
+        log.debug("details", exc_info=True)
+        return data, None
+
+
+def save_reading(reading: Reading, job: Job, folder: Path) -> None:
+    """Text and details as a JSON file. A failure is only logged."""
+    data = json.dumps(reading.as_data(), ensure_ascii=False, indent=1) + "\n"
+    try:
+        write_complete(data.encode(), folder / f"receipt_{job.id}.text.json", replace=True)
+    except OSError as error:
+        log.warning("the text of scan %s is not in the archive: %s", job.id, error)
+
+
+def show(data: bytes, job: Job, config: Config) -> None:
+    """Lets the desktop part show the PDF. A failure is only logged."""
+    try:
+        write_complete(data, config.folders.events / PREVIEW, replace=True)
+    except OSError as error:
+        log.warning("no preview: %s", error)
+    name = config.pdf.name.replace("{id}", job.id)
+    send(config.folders.events, Event("fine_finished" if job.fine else "finished", job.id, f"{name}.pdf"))
 
 
 def process(folder: Path, config: Config) -> Path:
@@ -134,18 +181,24 @@ def process(folder: Path, config: Config) -> Path:
         archive(folder, job, config)
     except OSError as error:
         log.warning("scan %s is not in the archive: %s", job.id, error)
-    data = make_pdf(folder, job, config)
+    pages = make_pages(folder, job, config)
+    data = make_pdf(pages, job, config)
+    # Reading the text can take some seconds more, and nobody should wait for that to see the page.
+    if jobs.first_time(folder, "shown"):
+        show(data, job, config)
+    data, reading = add_text(data, pages, job, config)
     name = config.pdf.name.replace("{id}", job.id)
     target = write_complete(data, config.folders.output / f"{name}.pdf")
     log.info("scan %s: delivered %s (%d kB)", job.id, target, len(data) // 1000)
-    try:
-        write_complete(data, config.folders.events / PREVIEW, replace=True)
-    except OSError as error:
-        log.warning("no preview: %s", error)
-    send(config.folders.events, Event("fine_finished" if job.fine else "finished", job.id, target.name))
+    if reading and config.text.save_data and config.folders.archive != Path():
+        save_reading(reading, job, config.folders.archive)
     if too_long(folder, job, config):
         log.warning("scan %s: the paper was too long, the end is missing", job.id)
         send(config.folders.events, Event("too_long", job.id, target.name))
+    elif reading and config.text.message:
+        doubtful = tuple(doubt.detail for doubt in reading.doubts if doubt.detail in ASK_ABOUT)
+        if doubtful:
+            send(config.folders.events, Event("look_at", job.id, target.name, doubtful))
     return target
 
 

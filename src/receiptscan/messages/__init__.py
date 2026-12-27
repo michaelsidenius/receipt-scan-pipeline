@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
 from importlib import resources
 
 if sys.version_info >= (3, 11):
@@ -32,8 +33,13 @@ def choose_language(wanted: str = "") -> str:
     return DEFAULT
 
 
-def text(language: str, kind: str, time: str) -> tuple[str, str]:
-    """Title and text of a message. Raises KeyError for an unknown kind."""
+def text(language: str, kind: str, time: str, about: Sequence[str] = ()) -> tuple[str, str]:
+    """Title and text of a message. Raises KeyError for an unknown kind.
+
+    ``about`` are names of details; those that have a name in the language are put in.
+    """
     table = tomllib.loads((resources.files(__name__) / f"{language}.toml").read_text(encoding="utf-8"))
-    entry = table[kind]
-    return entry["title"].replace("{time}", time), entry["text"].replace("{time}", time)
+    entry, names = table[kind], table["details"]
+    details = names["and"].join(names[name] for name in about if name in names)
+    title, body = (entry[part].replace("{time}", time).replace("{details}", details) for part in ("title", "text"))
+    return title, body

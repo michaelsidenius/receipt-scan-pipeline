@@ -28,6 +28,11 @@ class Word:
     text: str
     confidence: float
     """0-100."""
+    left: int = 0
+    """Where it stands, in pixels."""
+    top: int = 0
+    right: int = 0
+    bottom: int = 0
 
 
 @dataclass

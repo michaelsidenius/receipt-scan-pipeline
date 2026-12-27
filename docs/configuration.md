@@ -83,6 +83,18 @@ The finished file.
 | `jpeg_quality` | `90` | 30 to 100 | Quality of the pages. |
 | `name` | `"receipt_{id}"` | text | File name without .pdf. {id} is the date and time of the scan. |
 
+## [text]
+
+Making the text of the receipts searchable, and finding shop, date and amounts.
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `readers` | `[]` | list: text | Who reads the pages: ai, tesseract. The first that can do it is used, the next ones are for when it cannot. An empty list leaves the PDF files without text. |
+| `save_data` | `true` | true or false | Keep text and details as receipt_{id}.text.json in folders.archive. |
+| `message` | `true` | true or false | A message on the desktop if total or date should be looked at. |
+| `tax_rates` | `[25, 24, 22, 21, 20, 19, 17, 10, 9, 8, 7, 6, 5.5, 5]` | list: number | Tax rates in percent. A tax that comes close to one of them without being right was misread. |
+| `max_age_years` | `15` | 1 or more | A date further back than this was misread. |
+
 ## [desktop]
 
 Messages and preview for the person at the scanner (receiptscan desktop).
@@ -248,3 +260,33 @@ Stage `trim`: what it does is described in `src/receiptscan/stages/trim.py`.
 | `margin_mm` | `1.7` | 0 to 50 | White margin around the finished page. |
 | `print_below` | `0.85` | 0 to 1 | What is darker than this (0-1) in any colour counts as print. |
 | `min_size_mm` | `12.7` | 1 or more | Never cut a page smaller than this; leave it whole instead. |
+
+## [ai]
+
+Reading with an AI service. The images are sent to it.
+
+Reader `ai`: how it works is described in `src/receiptscan/text/readers/ai.py`.
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `url` | `""` | text | Address of a service with OpenAI's chat protocol, up to /v1. https, or http on this computer. |
+| `key_file` | `""` | folder | File that holds the key of the service and nothing else. "" = no key. |
+| `lines_model` | `""` | text | Model that copies the text. It must see images and know positions, as Qwen's do. |
+| `lines_effort` | `""` | text | How much it thinks first, for example none or low. "" = the service decides. |
+| `details_model` | `""` | text | Model that finds shop, date and amounts, best another one. "" = text only. |
+| `details_effort` | `""` | text | The same as lines_effort, for this model. |
+| `lines_question` | `""` | folder | File with another question for the text. "" = the one of the program. |
+| `details_question` | `""` | folder | File with another question for the details. "" = the one of the program. |
+| `timeout` | `60` | 5 to 900 | Seconds for an answer, all attempts together. |
+| `attempts` | `3` | 1 to 10 | How often a busy service is asked. |
+| `jpeg_quality` | `90` | 50 to 100 | Quality of the images that are sent. |
+
+## [tesseract]
+
+Reading with tesseract, on this computer.
+
+Reader `tesseract`: how it works is described in `src/receiptscan/text/readers/tesseract.py`.
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `min_confidence` | `30` | 0 to 100 | Words that tesseract is less sure of are left out. |

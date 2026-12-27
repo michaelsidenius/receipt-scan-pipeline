@@ -67,6 +67,15 @@ def time_of(identifier: str) -> datetime.datetime | None:
         return None
 
 
+def first_time(folder: Path, what: str) -> bool:
+    """True once per job and ``what``: a job that is tried again must not do everything again."""
+    try:
+        (folder / f".{what}").touch(exist_ok=False)
+        return True
+    except FileExistsError:
+        return False
+
+
 def write(folder: Path, job: Job) -> None:
     """Completes the folder: from now on it can be processed."""
     temporary = folder / f".{DESCRIPTION}"

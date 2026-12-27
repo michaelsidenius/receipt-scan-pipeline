@@ -1,0 +1,9 @@
+Return the data of this receipt as JSON.
+merchant: name of the shop, restaurant or bank, as printed.
+date_printed: the date of the purchase or payment, exactly as printed, not converted; a character that you cannot read is ?.
+time: HH:MM.
+currency: ISO code such as DKK or EUR.
+items: every line that adds to the total, in order, with the amount of the whole line; discounts are negative. No subtotals, taxes or payments.
+total: the amount paid, after discounts, tax included; on a card slip or cash withdrawal the amount of the payment.
+vat: the tax included in the total.
+Use null for what is not printed. Never guess, never calculate: copy.

@@ -1,4 +1,4 @@
-"""Text recognition with tesseract. Its text is used for decisions only, not stored."""
+"""Text recognition with tesseract: words, how sure it is of them, and where they stand."""
 
 from __future__ import annotations
 
@@ -40,6 +40,15 @@ def read_words(image: Pixels, languages: str, dpi: int) -> list[Word]:
     return parse_tsv(done.stdout.decode(errors="replace"))
 
 
+def missing_languages(wanted: str) -> list[str]:
+    """Which of the languages, for example ``dan+eng``, are not installed. Raises OcrError without tesseract."""
+    try:
+        done = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=20, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise OcrError(f"tesseract: {error}") from error
+    return [name for name in wanted.split("+") if name not in done.stdout.split()]
+
+
 def parse_tsv(table: str) -> list[Word]:
     """Words from tesseract's table; empty ones and those without a confidence are left out."""
     words = []
@@ -49,8 +58,9 @@ def parse_tsv(table: str) -> list[Word]:
             continue
         try:
             confidence = float(columns[10])
+            left, top, width, height = (int(value) for value in columns[6:10])
         except ValueError:
             continue
         if confidence >= 0:
-            words.append(Word(columns[11].strip(), confidence))
+            words.append(Word(columns[11].strip(), confidence, left, top, left + width, top + height))
     return words

@@ -30,7 +30,8 @@ receiptscan config check
 sudo -u saned receiptscan doctor                          # as the user who scans
 ```
 
-The file has no secrets and must be readable for `saned` and for you.
+The file has no secrets and must be readable for `saned` and for you. The key of an AI service, if you use one, has a file
+of its own ([text.md](text.md)).
 
 ### 3. Try it without the button
 
@@ -77,6 +78,14 @@ systemctl --user enable --now receiptscan-desktop.path
   middle, print outward, and feed the fold first. The half that is upside down is turned by itself.
 - **Files are never overwritten.** If a name is taken, the new file is called `name_2.pdf`.
 
+## Text and amounts
+
+Searchable text, and shop, date and amounts as data, need a few more settings: [text.md](text.md).
+
+- **"Look at the receipt"** means that the total or the date could not be read with certainty. Only this one message
+  comes, and nothing has to be done: the PDF is delivered.
+- `receiptscan read` does the same for receipts that are files already, such as photos.
+
 ## Untouched scans
 
 With `folders.archive` set, every scan is also kept as it came from the scanner. After an update, or with other settings,
@@ -101,6 +110,7 @@ python3 tools/compare_results.py ~/before ~/compare      # from the source: what
 | "The scan could not be finished" | The reason is in the log, for example a full disk. The scan is tried again with the next one or with `sudo -u saned receiptscan process`, three times in all, then moved to `failed/`. To try again: move it back to the folder above |
 | A page is missing | The log says why it was left out: `left out: empty` or `only logos`. See `blank` and `logo_back` in [stages.md](stages.md) |
 | Bad text recognition, pages upside down | Is your language in `processing.languages`, and its package installed? `receiptscan doctor` |
+| No text in the PDF | `receiptscan doctor` tries every reader in `text.readers`; the log says why one failed |
 | No messages on the desktop | `systemctl --user status receiptscan-desktop.path`; can you write to `/var/lib/receiptscan`? |
 
 ## Remove

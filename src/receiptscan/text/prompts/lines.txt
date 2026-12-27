@@ -1,0 +1,5 @@
+Read all printed text on this scanned receipt, from top to bottom, line by line and in each line from left to right.
+Copy exactly what is printed: do not translate, correct or complete anything, and never guess or calculate a number. Put ? for every character that you cannot read.
+Leave out barcodes, QR codes, dashed lines and text that shines through from the other side in mirror writing.
+Keep words that belong together in one item; a price or a number in a column of its own is an item of its own.
+bbox_2d is [x1, y1, x2, y2] of the item, 0 to 1000 across and down the image.

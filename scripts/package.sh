@@ -27,7 +27,8 @@ install -m 644 -- "$root"/packaging/systemd/* "$tree/usr/lib/systemd/user/"
 install -m 644 -- "$root/packaging/tmpfiles.conf" "$tree/usr/lib/tmpfiles.d/receiptscan.conf"
 install -m 644 -- "$root"/packaging/examples/* "$doc/examples/"
 install -m 644 -- "$root/README.md" "$root"/docs/*.md "$doc/"
-install -m 644 -- "$root/LICENSE" "$doc/copyright"
+cat -- "$root/NOTICE" "$root/LICENSE" > "$doc/copyright"
+chmod 644 -- "$doc/copyright"
 gzip -9n < "$root/CHANGELOG.md" > "$doc/changelog.gz"
 chmod 644 -- "$doc/changelog.gz"
 
@@ -38,7 +39,7 @@ Version: $version
 Architecture: all
 Maintainer: Michael Sidenius <2191937+michaelsidenius@users.noreply.github.com>
 Installed-Size: $size
-Depends: python3 (>= 3.10), python3-numpy, python3-pil, python3-scipy, python3-img2pdf, python3-tomli | python3 (>= 3.11), tesseract-ocr, sane-utils
+Depends: python3 (>= 3.10), python3-numpy, python3-pil, python3-scipy, python3-img2pdf, python3-pikepdf, python3-tomli | python3 (>= 3.11), tesseract-ocr, sane-utils
 Recommends: canon-p208ii-sane, scanbd, libnotify-bin, libglib2.0-bin
 Section: graphics
 Priority: optional
@@ -47,7 +48,9 @@ Description: turns scanned receipts into clean PDF files
  Scans at the press of a button, then straightens and trims the pages, removes
  print shining through from the other side, makes faded print readable, turns
  pages the right way up, leaves out empty backs, and puts one PDF per receipt
- into a folder, for example for Paperless-ngx.
+ into a folder, for example for Paperless-ngx. If wanted, the text is made
+ searchable and shop, date and amounts are found, by tesseract or by vision
+ models of an AI service of your choice.
 CONTROL
 cat > "$tree/DEBIAN/postinst" <<'SCRIPT'
 #!/bin/sh

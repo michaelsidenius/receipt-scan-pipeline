@@ -1,0 +1,87 @@
+"""Finds the details that a person should look at.
+
+A model that cannot read a number often writes one that looks right. So the total and the date only count as
+certain if something else says the same: the text, read separately, or the arithmetic of the receipt.
+"""
+
+from __future__ import annotations
+
+import datetime
+from collections.abc import Iterable, Sequence
+from decimal import Decimal
+
+from . import values
+from .model import Details, Doubt, PageText
+
+MISSING = "missing"
+NOT_IN_TEXT = "not in the text"
+DOES_NOT_ADD_UP = "items and total do not add up"
+NO_SUCH_RATE = "does not fit a tax rate"
+IN_THE_FUTURE = "in the future"
+TOO_OLD = "too old"
+REASONS = (MISSING, NOT_IN_TEXT, DOES_NOT_ADD_UP, NO_SUCH_RATE, IN_THE_FUTURE, TOO_OLD)
+
+CENT = Decimal("0.01")
+NEAR = Decimal("0.05")
+"""A tax this close to that of a rate (as a part of it), but not equal, was misread."""
+
+
+def adds_up(details: Details) -> bool | None:
+    """Whether the items make the total. None = cannot be said."""
+    amounts = [item.amount for item in details.items]
+    if details.total is None or not amounts or None in amounts:
+        return None
+    return abs(sum((amount for amount in amounts if amount is not None), Decimal(0)) - details.total) <= CENT
+
+
+def tax_fits(details: Details, rates: Iterable[float]) -> bool | None:
+    """True = the tax is exactly that of a rate, False = it cannot be right, None = cannot be said.
+
+    A receipt with several rates has a tax in between, which proves nothing.
+    """
+    if not details.total or details.vat is None:
+        return None
+    expected = [details.total * Decimal(str(rate)) / (100 + Decimal(str(rate))) for rate in rates]
+    if not expected:
+        return None
+    # Two cents, because some tills round every line.
+    if any(abs(details.vat - tax) <= 2 * CENT for tax in expected):
+        return True
+    if details.vat < 0 or details.vat > max(expected) or any(abs(details.vat - tax) <= NEAR * tax for tax in expected):
+        return False
+    return None
+
+
+def check(
+    details: Details, pages: Sequence[PageText], today: datetime.date, tax_rates: Sequence[float], max_age_years: int
+) -> tuple[Doubt, ...]:
+    """The doubts about a receipt that was scanned on the day ``today``."""
+    text = "\n".join(page.text() for page in pages)
+    if details.total is None and details.date is None and not values.amounts(text):
+        return ()  # Not a receipt, but for example a leaflet or a ticket: nothing is missing.
+    doubts = []
+    sum_right, tax_right = adds_up(details), tax_fits(details, tax_rates)
+
+    if details.total is None:
+        doubts.append(Doubt("total", MISSING))
+    elif abs(details.total) not in values.amounts(text) and not _whole_number_in(details.total, text) and not sum_right:
+        doubts.append(Doubt("total", NOT_IN_TEXT))
+    if sum_right is False:
+        doubts.append(Doubt("items", DOES_NOT_ADD_UP))
+    if tax_right is False:
+        doubts.append(Doubt("vat", NO_SUCH_RATE))
+
+    if details.date is None:
+        doubts.append(Doubt("date", MISSING))
+    elif details.date > today:
+        doubts.append(Doubt("date", IN_THE_FUTURE))
+    elif details.date.year < today.year - max_age_years:
+        doubts.append(Doubt("date", TOO_OLD))
+    elif details.date not in set(values.dates(text)):
+        doubts.append(Doubt("date", NOT_IN_TEXT))
+    return tuple(doubts)
+
+
+def _whole_number_in(amount: Decimal, text: str) -> bool:
+    """A cash machine prints 300 EUR, without decimals."""
+    return amount == amount.to_integral_value() and str(abs(int(amount))) in text.split()

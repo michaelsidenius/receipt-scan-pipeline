@@ -9,5 +9,16 @@ archive = "/srv/scans/raw"          # keeps the untouched scans; leave it out if
 [processing]
 languages = "eng"                   # for Danish and English: "dan+eng" (package tesseract-ocr-dan)
 
+# Searchable text, and shop, date and amounts as data. Remove the # to use it; docs/text.md explains it.
+#
+# [text]
+# readers = ["ai", "tesseract"]       # tesseract alone needs no service; here it steps in when there is no answer
+#
+# [ai]                                # the images are sent to this service
+# url = "https://inference.example/v1"
+# key_file = "/etc/receiptscan/ai-key"
+# lines_model = "a-model-that-sees-and-knows-positions"
+# details_model = "another-model-that-sees"
+
 [desktop]
 viewer = ["xdg-open", "{file}"]     # [] = do not open finished scans

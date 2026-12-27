@@ -1,4 +1,4 @@
-# Messages on the desktop. {time} is the time of the scan. Every language has the same entries.
+# Messages on the desktop. {time} is the time of the scan, {details} what should be looked at. Every language has the same entries.
 
 [fine_started]
 title = "Fine scan running"
@@ -27,3 +27,12 @@ text = "Take the paper out, close the scanner, unplug its cable for 5 seconds, a
 [failed]
 title = "The scan could not be finished"
 text = "The scan from {time} is kept and will be tried again with the next one."
+
+[look_at]
+title = "Look at the receipt"
+text = "The program could not read {details} with certainty on the receipt from {time}."
+
+[details]
+total = "the amount"
+date = "the date"
+and = " and "

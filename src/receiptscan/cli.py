@@ -3,19 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import logging.handlers
 import os
 import re
 import sys
 from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-from . import __version__, desktop, doctor, events, settings, workflow
+from . import __version__, desktop, doctor, events, files, settings, workflow
 from . import job as jobs
 from .delivery import write_complete
 from .job import Job
+from .text.model import ReadError, Reading
 
 log = logging.getLogger("receiptscan")
 
@@ -47,6 +49,16 @@ def build_parser() -> argparse.ArgumentParser:
     again.add_argument("--jobs", type=int, default=4, metavar="N", help="scans at the same time (default: 4)")
     again.add_argument("--dpi", type=int, default=300, help="for scans without a description (default: 300)")
     again.add_argument("scans", nargs="*", metavar="ID", help="for example 20261224_183000; default: all")
+
+    read = commands.add_parser("read", help="read the text of receipts that are files: photos, scans, PDF files of images")
+    read.add_argument("files", nargs="+", type=Path, metavar="FILE", help="each file is one receipt, the right way up")
+    read.add_argument(
+        "--output",
+        type=Path,
+        metavar="FOLDER",
+        help="write searchable PDF files and the data as JSON there, instead of showing the data",
+    )
+    read.add_argument("--jobs", type=int, default=4, metavar="N", help="files at the same time (default: 4)")
 
     config = commands.add_parser("config", help="look at the configuration")
     config.add_argument(
@@ -113,7 +125,10 @@ def _reprocess_one(task: tuple[Job, argparse.Namespace]) -> str:
     job, options = task
     config = settings.load(options.config, options.set, options.profile or job.profile or None)
     try:
-        data = workflow.make_pdf(config.folders.archive, job, config)
+        pages = workflow.make_pages(config.folders.archive, job, config)
+        data, reading = workflow.add_text(workflow.make_pdf(pages, job, config), pages, job, config)
+        if reading and config.text.save_data:
+            workflow.save_reading(reading, job, options.output)
         name = config.pdf.name.replace("{id}", job.id)
         return f"{job.id}: {write_complete(data, options.output / f'{name}.pdf', replace=True)}"
     except Exception as error:  # one scan that fails must not stop the others
@@ -132,6 +147,40 @@ def _reprocess(config: settings.Config, options: argparse.Namespace) -> int:
         for line in pool.map(_reprocess_one, todo):
             print(line)
             failed += "FAILED" in line
+    return 1 if failed else 0
+
+
+def _read(config: settings.Config, options: argparse.Namespace) -> int:
+    if not config.text.readers:
+        raise settings.ConfigError('text.readers is empty: choose who reads, for example --set text.readers=["tesseract"]')
+    if options.output:
+        options.output.mkdir(parents=True, exist_ok=True)
+    failed = False
+    shown = {}
+
+    def read(path: Path) -> tuple[bytes, Reading] | str:
+        try:
+            return files.read(path, config)
+        except (ReadError, OSError) as error:
+            return str(error)
+
+    with ThreadPoolExecutor(max(1, options.jobs)) as pool:
+        for path, result in zip(options.files, pool.map(read, options.files)):
+            if isinstance(result, str):
+                log.error("%s", result)
+                failed = True
+                continue
+            data, reading = result
+            if options.output:
+                # The PDF may be read from the same folder, so nothing is ever replaced.
+                target = write_complete(data, options.output / f"{path.stem}.pdf")
+                text = json.dumps(reading.as_data(), ensure_ascii=False, indent=1) + "\n"
+                write_complete(text.encode(), target.with_suffix(".text.json"), replace=True)
+                print(target)
+            else:
+                shown[str(path)] = reading.as_data()
+    if shown:
+        print(json.dumps(shown, ensure_ascii=False, indent=1))
     return 1 if failed else 0
 
 
@@ -172,6 +221,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
         if options.command == "desktop":
             desktop.run(config)
             return 0
+        if options.command == "read":
+            return _read(config, options)
         if options.command == "doctor":
             return _doctor(config)
         if options.command == "reprocess":

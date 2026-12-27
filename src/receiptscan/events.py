@@ -10,14 +10,14 @@ import contextlib
 import json
 import logging
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from .delivery import write_complete
 
 log = logging.getLogger("receiptscan")
 
-KINDS = ("finished", "fine_started", "fine_finished", "too_long", "jam", "no_paper", "rejected", "failed")
+KINDS = ("finished", "fine_started", "fine_finished", "too_long", "jam", "no_paper", "rejected", "failed", "look_at")
 FINE_REQUEST = "fine-request"
 PREVIEW = "latest.pdf"
 """A copy of the newest PDF: the original may be collected by another program at once."""
@@ -35,6 +35,8 @@ class Event:
     """Id of the scan it is about."""
     file: str = ""
     """Name of the PDF."""
+    about: tuple[str, ...] = ()
+    """The details it is about, for example total and date."""
 
 
 def send(folder: Path, event: Event) -> None:
@@ -61,6 +63,7 @@ def take(folder: Path) -> list[Event]:
             # Before anything can go wrong: what stays here would start this part again and again.
             path.unlink()
             event = Event(**json.loads(content))
+            event = replace(event, about=tuple(str(name) for name in event.about))
         except (OSError, ValueError, TypeError) as error:
             log.warning("%s: %s", path, error)
             continue

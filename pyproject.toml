@@ -14,6 +14,7 @@ dependencies = [
     "Pillow>=9.0",
     "scipy>=1.8",
     "img2pdf>=0.4.2",
+    "pikepdf>=5.0",
     "tomli>=1.2; python_version < '3.11'",
 ]
 
@@ -30,7 +31,14 @@ version = { attr = "receiptscan.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-receiptscan = ["profiles/*.toml", "messages/*.toml", "reference.md", "py.typed"]
+receiptscan = [
+    "profiles/*.toml",
+    "messages/*.toml",
+    "reference.md",
+    "py.typed",
+    "text/prompts/*.txt",
+    "text/glyphless.ttf",
+]
 
 [tool.ruff]
 line-length = 125
@@ -63,7 +71,7 @@ mypy_path = "src"
 packages = ["receiptscan"]
 
 [[tool.mypy.overrides]]
-module = ["PIL.*", "scipy.*", "img2pdf", "tomli"]
+module = ["PIL.*", "scipy.*", "img2pdf", "pikepdf", "tomli"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

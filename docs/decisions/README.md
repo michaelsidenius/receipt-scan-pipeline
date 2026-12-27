@@ -8,3 +8,4 @@ Why things are as they are. A new decision gets a new number; an old one that no
 4. [Notes to the desktop are files](0004-notes-as-files.md)
 5. [Clearer, not black and white](0005-clearer-not-binary.md)
 6. [No automatic request to scan again](0006-no-automatic-rescan.md)
+7. [Reading text with two models that check each other](0007-reading-text.md)

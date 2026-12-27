@@ -1,4 +1,4 @@
-# Beskeder på skærmen. {time} er tidspunktet for scanningen. Alle sprog har de samme punkter.
+# Beskeder på skærmen. {time} er tidspunktet for scanningen, {details} det, der skal ses efter. Alle sprog har de samme punkter.
 
 [fine_started]
 title = "Finscanner nu"
@@ -27,3 +27,12 @@ text = "Tag papiret ud, luk scanneren, tag kablet ud i 5 sekunder, og åbn den i
 [failed]
 title = "Scanningen blev ikke færdig"
 text = "Scanningen fra kl. {time} er gemt og bliver prøvet igen sammen med den næste."
+
+[look_at]
+title = "Kontrollér kvitteringen"
+text = "Programmet kunne ikke læse {details} sikkert på kvitteringen fra kl. {time}."
+
+[details]
+total = "beløbet"
+date = "datoen"
+and = " og "

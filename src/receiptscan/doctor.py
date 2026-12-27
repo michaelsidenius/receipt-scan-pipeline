@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
+from . import ocr
 from .settings import Config
+from .text import readers
+from .text.model import ReadError
 
 
 def _program(name: str, why: str) -> tuple[bool, str]:
@@ -28,13 +30,20 @@ def _folder(name: str, path: Path) -> tuple[bool, str]:
 
 def _languages(wanted: str) -> tuple[bool, str]:
     try:
-        done = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=20, check=False)
-    except (OSError, subprocess.TimeoutExpired) as error:
+        missing = ocr.missing_languages(wanted)
+    except ocr.OcrError as error:
         return False, f"languages: {error}"
-    missing = [name for name in wanted.split("+") if name not in done.stdout.split()]
     if missing:
         return False, f"languages: {', '.join(missing)} missing for tesseract"
     return True, f"languages: {wanted}"
+
+
+def _reader(name: str, config: Config) -> tuple[bool, str]:
+    try:
+        found = readers.load(name).check(config.readers[name], readers.Context(config.processing.languages))
+    except ReadError as error:
+        return False, f"text by {name}: {error}"
+    return True, f"text by {name}: {found}"
 
 
 def check(config: Config) -> Iterator[tuple[bool, str]]:
@@ -46,5 +55,7 @@ def check(config: Config) -> Iterator[tuple[bool, str]]:
     if "orientation" in config.processing.stages:
         yield _program("tesseract", "text recognition")
         yield _languages(config.processing.languages)
+    for name in config.text.readers:
+        yield _reader(name, config)
     for name in ("work", "output", "archive", "events"):
         yield _folder(name, getattr(config.folders, name))

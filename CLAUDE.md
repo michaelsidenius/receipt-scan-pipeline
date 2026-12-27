@@ -7,4 +7,5 @@ and docs/architecture.md.
 - After changing a setting: `PYTHONPATH=src python3 -m receiptscan config reference > docs/configuration.md`.
 - Package: `scripts/package.sh`; output goes to `~/.cache/receipt-scan-pipeline/dist`, never into this folder.
 - A change to a stage is measured with `tools/compare_results.py` on many scans before and after.
+- A change to how text is read is measured with `tools/score_readings.py`; it costs a little money at the AI service.
 - Never publish: real scans or text from them, names of machines, addresses. Tests use `tests/synthetic.py`.

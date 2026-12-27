@@ -28,12 +28,21 @@ events = "$odd/events"
 command = ["cp", "--", "$odd/paper/page_001.pnm", "$odd/paper/page_002.pnm", "."]
 [processing]
 languages = "eng"
+[text]
+readers = ["tesseract"]
 TOML
 cd -- "$work"
 env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan --verbose scan --wait
 ls -- "$odd/output"
 [ "$(find "$odd/output" -name '*.pdf' | wc -l)" = 1 ]
 [ -z "$(ls -A -- "$odd/work")" ]
+python3 -I - "$odd/output" <<'PYTHON'
+import pathlib, sys
+import pikepdf
+(file,) = pathlib.Path(sys.argv[1]).glob("*.pdf")
+with pikepdf.open(file) as pdf:
+    assert "/ReceiptText" in pdf.pages[0].Resources.Font, "the PDF has no text"
+PYTHON
 env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan config check
 for folder in /var/spool/receiptscan /var/lib/receiptscan; do
     if command -v systemd-tmpfiles >/dev/null; then

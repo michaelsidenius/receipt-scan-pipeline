@@ -80,6 +80,21 @@ documentation follow from the file. What a stage can rely on:
 Then add a test in `tests/test_stages.py` with a drawn receipt, a line in [stages.md](stages.md), and run
 `PYTHONPATH=src python3 -m receiptscan config reference > docs/configuration.md`.
 
+## Another reader
+
+A reader is one file, `src/receiptscan/text/readers/<name>.py`, with `Settings`, `read` and `check`; the text at the top of
+`readers/__init__.py` describes them. `tesseract.py` is the shortest example. Put its name into `text.readers`. What it can
+rely on, and what it must do:
+
+- `page.natural` has the tones of the scanner, `page.image` is cleaned; both are 8-bit RGB of the same size, the right
+  way up.
+- Places are parts of the page from 0 to 1: left, top, right, bottom.
+- Raise `ReadError` if it cannot do its work, and the next reader is asked. The text of the error goes into the log, so it
+  must not contain keys or anything from a receipt.
+- Leave a detail out (`None`) rather than guess it.
+
+A service with OpenAI's chat protocol needs no new reader, only [settings](text.md#an-ai-service).
+
 ## Another language
 
 Copy `src/receiptscan/messages/en.toml` to `<code>.toml`, for example `de.toml`, and translate the texts. A test checks

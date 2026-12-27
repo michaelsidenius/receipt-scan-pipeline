@@ -1,0 +1,8 @@
+receipt-scan-pipeline
+Copyright 2026 Michael Sidenius
+Licensed under the Apache License, Version 2.0; see LICENSE.
+
+src/receiptscan/text/glyphless.ttf is the file tessdata/pdf.ttf of the Tesseract OCR project
+(https://github.com/tesseract-ocr/tesseract). It is unchanged, and under the
+Apache License, Version 2.0, too.
+

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from . import stages
+from .text import readers
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -126,6 +127,24 @@ class Pdf:
 
 
 @dataclass(frozen=True)
+class Text:
+    """Making the text of the receipts searchable, and finding shop, date and amounts."""
+
+    readers: tuple[str, ...] = option(
+        (),
+        "Who reads the pages: ai, tesseract. The first that can do it is used, the next ones are for when it cannot. "
+        "An empty list leaves the PDF files without text.",
+    )
+    save_data: bool = option(True, "Keep text and details as receipt_{id}.text.json in folders.archive.")
+    message: bool = option(True, "A message on the desktop if total or date should be looked at.")
+    tax_rates: tuple[float, ...] = option(
+        (25, 24, 22, 21, 20, 19, 17, 10, 9, 8, 7, 6, 5.5, 5),
+        "Tax rates in percent. A tax that comes close to one of them without being right was misread.",
+    )
+    max_age_years: int = option(15, "A date further back than this was misread.", minimum=1)
+
+
+@dataclass(frozen=True)
 class Desktop:
     """Messages and preview for the person at the scanner (receiptscan desktop)."""
 
@@ -141,13 +160,18 @@ FIXED_SECTIONS: dict[str, type[Any]] = {
     "archive": Archive,
     "processing": Processing,
     "pdf": Pdf,
+    "text": Text,
     "desktop": Desktop,
 }
 
 
 def sections() -> dict[str, type[Any]]:
-    """All sections: the ones above, and one per stage."""
-    return {**FIXED_SECTIONS, **{name: stages.load(name).Settings for name in stages.names()}}
+    """All sections: the ones above, one per stage, and one per reader."""
+    return {
+        **FIXED_SECTIONS,
+        **{name: stages.load(name).Settings for name in stages.names()},
+        **{name: readers.load(name).Settings for name in readers.names()},
+    }
 
 
 @dataclass(frozen=True)
@@ -160,9 +184,12 @@ class Config:
     archive: Archive
     processing: Processing
     pdf: Pdf
+    text: Text
     desktop: Desktop
     stages: Mapping[str, Any]
     """Settings of every stage, by its name."""
+    readers: Mapping[str, Any]
+    """Settings of every reader of text, by its name."""
 
 
 # --- reading -----------------------------------------------------------------
@@ -197,10 +224,10 @@ def _check(value: Any, metadata: Mapping[str, Any], where: str) -> None:
         raise ConfigError(f"{where}: {value!r} is not one of {', '.join(metadata['choices'])}")
 
 
-def _check_stages(chosen: Iterable[str], where: str) -> None:
+def _check_names(chosen: Iterable[str], known: Iterable[str], kind: str, where: str) -> None:
     for name in chosen:
-        if name not in stages.names():
-            raise ConfigError(f"{where}: there is no stage {name!r}; there are: {', '.join(stages.names())}")
+        if name not in known:
+            raise ConfigError(f"{where}: there is no {kind} {name!r}; there are: {', '.join(known)}")
 
 
 def _overlay(values: dict[str, dict[str, Any]], table: Mapping[str, Any], source: str) -> None:
@@ -220,7 +247,9 @@ def _overlay(values: dict[str, dict[str, Any]], table: Mapping[str, Any], source
             converted = _convert(value, kinds[name], where)
             _check(converted, fields[name].metadata, where)
             if (section, name) == ("processing", "stages"):
-                _check_stages(converted, where)
+                _check_names(converted, stages.names(), "stage", where)
+            if (section, name) == ("text", "readers"):
+                _check_names(converted, readers.names(), "reader", where)
             values[section][name] = converted
 
 
@@ -286,7 +315,12 @@ def load(file: Path | None = None, assignments: Iterable[str] = (), profile: str
 
     made = {section: kind(**values[section]) for section, kind in sections().items()}
     fixed = {section: made.pop(section) for section in FIXED_SECTIONS}
-    return Config(profile=chosen, stages=made, **fixed)
+    return Config(
+        profile=chosen,
+        stages={name: made[name] for name in stages.names()},
+        readers={name: made[name] for name in readers.names()},
+        **fixed,
+    )
 
 
 # --- showing -----------------------------------------------------------------
@@ -305,7 +339,8 @@ def describe(config: Config) -> str:
     """The configuration as a commented TOML file."""
     lines = [f"profile = {as_toml(config.profile)}"]
     for section, kind in sections().items():
-        settings = config.stages[section] if section in config.stages else getattr(config, section)
+        named = {**config.stages, **config.readers}
+        settings = named[section] if section in named else getattr(config, section)
         lines += ["", f"# {(kind.__doc__ or '').strip().splitlines()[0]}", f"[{section}]"]
         for item in dataclasses.fields(kind):
             lines.append(f"{item.name} = {as_toml(getattr(settings, item.name))}")
@@ -320,8 +355,10 @@ def reference() -> str:
     lines = [resources.files("receiptscan").joinpath("reference.md").read_text(encoding="utf-8").rstrip()]
     for section, kind in sections().items():
         lines += ["", f"## [{section}]", "", (kind.__doc__ or "").strip().splitlines()[0], ""]
-        if section not in FIXED_SECTIONS:
+        if section in stages.names():
             lines += [f"Stage `{section}`: what it does is described in `src/receiptscan/stages/{section}.py`.", ""]
+        if section in readers.names():
+            lines += [f"Reader `{section}`: how it works is described in `src/receiptscan/text/readers/{section}.py`.", ""]
         lines += ["| Setting | Default | Allowed | Meaning |", "|---|---|---|---|"]
         kinds = typing.get_type_hints(kind)
         for item in dataclasses.fields(kind):

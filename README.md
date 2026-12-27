@@ -15,6 +15,8 @@ What happens to each receipt ([details](docs/stages.md)):
 - faded print becomes dark, also when only part of the receipt has faded
 - the page is straightened (up to 25°), trimmed, and turned the right way up
 - the side with the amounts comes first; empty backs and backs with only logos are left out
+- if you want: the text becomes searchable, and shop, date, items and total are found, by tesseract on your computer or by
+  two vision models that check each other ([how](docs/text.md))
 
 Scanning takes a few seconds and the rest happens in the background, so the next receipt can follow at once. Nothing is
 lost if the disk is full or the computer is switched off: a scan is kept until its PDF is delivered.
@@ -47,6 +49,7 @@ receiptscan scan               # what the button does
 receiptscan fine               # the next receipt is scanned at 600 dpi, for very faded ones
 receiptscan process            # finish scans that were interrupted
 receiptscan reprocess --output ~/again      # make PDFs again from the untouched scans, with today's settings
+receiptscan read photo.jpg     # what stands on receipts that are files already (needs a reader, see docs/text.md)
 receiptscan doctor             # is everything there?
 receiptscan config show        # every setting in use
 ```
@@ -58,11 +61,12 @@ One setting can be changed for one run: `receiptscan --set trim.margin_mm=5 scan
 - [Usage](docs/usage.md): set-up, the button, the desktop, what to do when something goes wrong
 - [Configuration](docs/configuration.md): every setting
 - [Stages](docs/stages.md): what is done to the image, and which settings to try
-- [Extending](docs/extending.md): another scanner, another stage, another language
+- [Text](docs/text.md): searchable PDF files, amounts and dates, AI services and privacy
+- [Extending](docs/extending.md): another scanner, another stage, another reader, another language
 - [Architecture](docs/architecture.md): the parts and how they work together
 - [Decisions](docs/decisions/README.md): why it is built this way
 - [Contributing](CONTRIBUTING.md) and [changes](CHANGELOG.md)
 
 ## Licence
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](LICENSE). The font for the invisible text is from the Tesseract project ([NOTICE](NOTICE)).
