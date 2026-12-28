@@ -201,6 +201,28 @@ def test_refunds(lines: list[str], expected: bool) -> None:
     assert keywords.is_refund([PageText(tuple(spans))], Text().refund_words) is expected
 
 
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (["2026-03-02", "RETUR  DKK  400,00"], True),
+        (["* Retur: DKK 400,00"], True),
+        (["RETUR  DKK  12,00", "KØB  DKK  400,00"], False),
+        (["Total  400,00", "Kontant  800,00", "Retur  400,00"], False),
+        (["Ingen retur  400,00"], False),
+    ],
+    ids=["card slip", "one piece of text", "bottles", "change as much as the total", "in a sentence"],
+)
+def test_a_refund_in_front_of_the_total(lines: list[str], expected: bool) -> None:
+    spans = [
+        span(part, 0.1 + 0.3 * column, 0.1 * row)
+        for row, line in enumerate(lines, 1)
+        for column, part in enumerate(line.split("  "))
+    ]
+    page = PageText(tuple(spans))
+    assert keywords.is_refund([page], Text().refund_words, Decimal("400.00")) is expected
+    assert not keywords.is_refund([page], Text().refund_words)
+
+
 def test_a_word_beside_a_number_is_no_refund() -> None:
     page = PageText((span("Retur", 0.1, 0.1), span("0,00", 0.8, 0.1)))
     assert not keywords.is_refund([page], Text().refund_words)

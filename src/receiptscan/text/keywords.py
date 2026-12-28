@@ -15,23 +15,34 @@ from decimal import Decimal
 from . import values
 from .model import Details, Item, PageText, Span
 
+DECORATION = " *:.-"
+"""What stands around a word to make it stand out."""
+
 
 def _lines(pages: Iterable[PageText]) -> Iterator[list[Span]]:
     for page in pages:
         yield from page.lines()
 
 
-def is_refund(pages: Iterable[PageText], words: Sequence[str]) -> bool:
-    """Whether one of the words stands alone, on a line without any number.
+def is_refund(pages: Iterable[PageText], words: Sequence[str], total: Decimal | None = None) -> bool:
+    """Whether one of the words stands alone on a line without any number, or in front of the total.
 
-    With a number it is something else: "RETUR 12,00" for bottles, or "Retur DKK: 0" for the change.
+    With another number it is something else: "RETUR 12,00" for bottles, or "Retur DKK: 0" for the change. The change can
+    also be as much as the total, but then the total has a line of its own; on a card slip there is only the one.
     """
     wanted = {word.casefold() for word in words}
+    before_total = other_total = False
     for line in _lines(pages):
-        alone = any(span.text.strip(" *:.-").casefold() in wanted for span in line)
-        if alone and not any(character.isdigit() for span in line for character in span.text):
+        text = "  ".join(span.text for span in line)
+        alone = any(span.text.strip(DECORATION).casefold() in wanted for span in line)
+        if alone and not any(character.isdigit() for character in text):
             return True
-    return False
+        if total and abs(total) in values.amounts(text):
+            if text.strip(DECORATION).split()[0].strip(DECORATION).casefold() in wanted:
+                before_total = True
+            else:
+                other_total = True
+    return before_total and not other_total
 
 
 def tip(pages: Iterable[PageText], words: Sequence[str]) -> Decimal:

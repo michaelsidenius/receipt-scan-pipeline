@@ -39,7 +39,7 @@ def examine(reading: Reading, config: Config, scanned: datetime.date) -> Reading
     details, text = reading.details, config.text
     if details is None:
         return reading
-    if keywords.is_refund(reading.pages, text.refund_words):
+    if keywords.is_refund(reading.pages, text.refund_words, details.total):
         details = keywords.as_refund(details)
     tip = keywords.tip(reading.pages, text.tip_words)
     doubts = checks.check(details, reading.pages, scanned, text.tax_rates, text.max_age_years, tip=tip)

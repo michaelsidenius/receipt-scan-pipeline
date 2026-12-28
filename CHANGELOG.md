@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.3] - 2026-12-28
+
+- A card slip that has the word for a refund and the amount on one line ("RETUR DKK 400,00") counts as a refund, too.
+
 ## [0.7.2] - 2026-12-28
 
 - Paper with a lot of grain, such as recycled paper, could make a picture too big for the memory that was set aside for it. The

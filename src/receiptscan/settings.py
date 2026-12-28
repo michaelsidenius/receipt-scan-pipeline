@@ -160,7 +160,7 @@ class Text:
     max_age_years: int = option(15, "A date further back than this was misread.", minimum=1)
     refund_words: tuple[str, ...] = option(
         ("retur", "refund", "return", "gutschrift", "erstattung", "remboursement"),
-        "One of these alone on a line without a number means that the money was paid back: the amounts become negative.",
+        "One of these alone on a line, or in front of the total, means money was paid back: the amounts become negative.",
     )
     tip_words: tuple[str, ...] = option(
         ("drikkepenge", "tip", "tips", "trinkgeld", "pourboire", "gratuity", "dricks", "driks"),

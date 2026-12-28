@@ -103,7 +103,7 @@ The names also appear in the log, and there they tell who can read it where you 
 ## Refunds and tips
 
 - **A refund** has negative amounts. A card slip for goods that were taken back often shows only the word for it, alone on
-  a line, where "purchase" stands otherwise: `text.refund_words`.
+  a line or in front of the total, where "purchase" stands otherwise: `text.refund_words`.
 - **A tip** that the receipt adds after the items (`text.tip_words`) is in the total, but it is not missed among the items,
   and there is no tax on it.
 
