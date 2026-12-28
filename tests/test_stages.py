@@ -12,7 +12,7 @@ import synthetic
 from receiptscan import ocr, pipeline, settings, stages
 from receiptscan.images import gray, ink_box, rotate
 from receiptscan.model import PAPER_LEVEL, Sheet, Side, Word
-from receiptscan.stages import orientation, straighten
+from receiptscan.stages import order, orientation, straighten
 from receiptscan.stages.paper import find_paper
 from synthetic import Receipt
 
@@ -356,6 +356,17 @@ def test_the_side_with_the_amounts_comes_first() -> None:
     assert "TOTAL" in text_of(sheet.sides[0])
     again = run(sheet_of(Receipt(back=synthetic.BACK)), ["paper", "tone", "clarify", "trim", "orientation", "order"])
     assert "TOTAL" in text_of(again.sides[0])
+
+
+def test_a_number_that_the_back_repeats_counts_once() -> None:
+    def printed(text: str) -> list[Word]:
+        return [Word(word, 90) for word in text.split()]
+
+    back = printed("www.example.org Tlf. 1234 5678 " * 3)
+    front = printed("2026-12-24 12:34 KØB DKK TERM: 11112222-333444 5556667 NR:0005556667 ATC:99999 8889990")
+    assert order.digits(back) == 8
+    assert order.second_is_front(back, front, CONFIG.stages["order"])
+    assert not order.second_is_front(front, back, CONFIG.stages["order"])
 
 
 def test_a_back_with_logos_is_left_out() -> None:

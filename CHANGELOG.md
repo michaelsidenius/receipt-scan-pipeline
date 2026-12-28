@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.8.0] - 2026-12-28
+
+- **Opening the cover cancels a scan**, for example when the paper goes in askew. No PDF is made of the piece that was read,
+  nothing is sent to an AI service, and a message says so. The untouched pages go to the archive. `capture.cancel_codes = []`
+  gives the behaviour of before.
+- A back that repeats its telephone number many times is no longer taken for the front.
+- If no shop was found, but one of `pdf.merchants` stands alone on a line, as at the end of some card slips, the file is
+  named after it.
+
 ## [0.7.3] - 2026-12-28
 
 - A card slip that has the word for a refund and the amount on one line ("RETUR DKK 400,00") counts as a refund, too.

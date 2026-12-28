@@ -57,6 +57,12 @@ def shop(merchant: str | None, known: Sequence[str] = ()) -> str | None:
     return _safe(_known(merchant, known) or _calmer(merchant)) or None
 
 
+def printed_name(reading: Reading, known: Sequence[str]) -> str | None:
+    """The known shop whose name stands alone on a line. Card slips often have it only at the end, where models miss it."""
+    lines = [_words(" ".join(span.text for span in line)) for page in reading.pages for line in page.lines()]
+    return next((name for name in known if _words(name) in lines), None)
+
+
 def file_name(settings: Pdf, scan: str, reading: Reading | None = None) -> str:
     """The name, without .pdf, for the scan with this id.
 
@@ -66,6 +72,8 @@ def file_name(settings: Pdf, scan: str, reading: Reading | None = None) -> str:
     doubtful = {doubt.detail for doubt in reading.doubts} if reading else set()
     date = details.date.isoformat() if details and details.date and "date" not in doubtful else None
     merchant = shop(details.merchant, settings.merchants) if details else None
+    if reading and not merchant:
+        merchant = shop(printed_name(reading, settings.merchants))
     known = {"date": date, "merchant": merchant}
     asked = [name for name in known if f"{{{name}}}" in settings.name]
     template = settings.name if not asked or any(known[name] for name in asked) else settings.name_if_unknown

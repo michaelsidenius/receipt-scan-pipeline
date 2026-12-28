@@ -2,7 +2,8 @@
 
 The scanner delivers the sides in the order it reads them, so a receipt that was fed the
 other way up starts with its back. Fronts carry amounts, backs do not. If amounts do not
-decide it, digits do: fronts are full of them. Needs the stage ``orientation`` before it.
+decide it, digits do: fronts are full of them, and backs repeat the few they have. Needs the stage ``orientation``
+before it.
 """
 
 from __future__ import annotations
@@ -33,12 +34,12 @@ def amounts(words: list[Word]) -> int:
 
 
 def digits(words: list[Word]) -> int:
-    """Digits in words without letters; names of paper types such as KT55PF do not count."""
-    return sum(
-        sum(character.isdigit() for character in word.text)
-        for word in words
-        if not any(character.isalpha() for character in word.text)
-    )
+    """Digits in different words without letters.
+
+    Names of paper types such as KT55PF do not count, and a telephone number that the back shows over and over counts once.
+    """
+    different = {word.text for word in words if not any(character.isalpha() for character in word.text)}
+    return sum(character.isdigit() for text in different for character in text)
 
 
 def second_is_front(first: list[Word], second: list[Word], settings: Settings) -> bool:

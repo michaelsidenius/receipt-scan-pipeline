@@ -45,6 +45,23 @@ def test_names(found: Reading | None, expected: str) -> None:
     assert naming.file_name(WISH, SCAN, found) == expected
 
 
+@pytest.mark.parametrize(
+    ("merchant", "line", "expected"),
+    [
+        (None, "holt&bakery", "Holt & Bakery"),
+        (None, "  * HOLT & BAKERY *", "Holt & Bakery"),
+        (None, "Holt & Bakery thanks you", "receipt"),
+        ("Nordlys", "holt&bakery", "Nordlys"),
+    ],
+    ids=["alone on a line", "decorated", "in a sentence", "the model knows better"],
+)
+def test_a_known_shop_that_the_model_missed(merchant: str | None, line: str, expected: str) -> None:
+    page = PageText((Span("Total 12,00", (0.1, 0.1, 0.5, 0.2)), Span(line, (0.1, 0.8, 0.5, 0.9))))
+    found = Reading("ai", (page,), Details(merchant=merchant, date=datetime.date(2026, 12, 23)), ())
+    wish = Pdf(name=WISH.name, no_date=WISH.no_date, no_merchant=WISH.no_merchant, merchants=("Nord", "Holt & Bakery"))
+    assert naming.file_name(wish, SCAN, found) == f"2026-12-23-{expected}"
+
+
 def test_a_name_without_the_text_is_as_before() -> None:
     assert naming.file_name(Pdf(), SCAN, reading()) == f"receipt_{SCAN}"
     assert naming.file_name(Pdf(name="{id} {merchant}"), SCAN, reading()) == f"{SCAN} Holt Bakery"
