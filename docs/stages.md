@@ -15,7 +15,7 @@ The log line of a side shows what each stage found, for example
 | `blank` | leaves out empty sides | `ink_mm2` lower if short notes are lost, higher if dirty backs are kept; `line_width_mm` higher if backs with creases or dark edges are kept |
 | `clarify` | dark print, white paper; strengthens faded print place by place | `faded_from`, `faded_fully` higher if good print becomes too heavy; `faded_black`; `bar_mm` lower if print on a small grey bar becomes black |
 | `pale_print` | on a page that is faded for the most part, draws the palest print again, which `tone` took for paper; needs `tone` | `faded_page` lower if a faded page is not improved, `1` = never; `palest` lower if creases or print of the other side become dark |
-| `straighten` | turns the page until the lines of text are level | `max_degrees` |
+| `straighten` | turns the page until the lines of text are level; a back with slanted advertisements follows its front | `max_degrees`, `disagree_degrees` |
 | `trim` | cuts off the empty border | `margin_mm` |
 | `orientation` | reads the text in every direction and turns the page to the best one | `processing.languages`; `turn_words` for very faded pages; `sideways_share` higher if pages stay on their side |
 | `order` | puts the side with the amounts first | |

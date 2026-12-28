@@ -278,6 +278,7 @@ Stage `straighten`: what it does is described in `src/receiptscan/stages/straigh
 | `max_degrees` | `25.0` | 0 to 45 | Largest angle to look for, both ways. |
 | `min_degrees` | `0.3` | 0 to 45 | Pages that are straighter than this are left alone. |
 | `print_below` | `0.7` | 0 to 1 | What is darker than this (0-1) counts as print. |
+| `disagree_degrees` | `5.0` | 0 to 90 | If the angles of the two sides of a sheet differ by more than this, the side with clearer lines counts for both. |
 
 ## [tone]
 

@@ -12,7 +12,7 @@ import synthetic
 from receiptscan import ocr, pipeline, settings, stages
 from receiptscan.images import gray, ink_box
 from receiptscan.model import PAPER_LEVEL, Sheet, Side, Word
-from receiptscan.stages import orientation
+from receiptscan.stages import orientation, straighten
 from synthetic import Receipt
 
 CONFIG = settings.load(profile="canon-p208ii", assignments=["processing.languages=eng"])
@@ -199,6 +199,35 @@ def test_straightening(angle: float) -> None:
     dark = (gray(sheet.sides[0].image) < 0.5).sum(1)
     top, bottom = np.flatnonzero(dark)[[0, -1]]
     assert (dark[top:bottom] == 0).mean() > 0.25
+
+
+@pytest.mark.parametrize(
+    ("slopes", "expected"),
+    [
+        ([(3.0, 1.4), (-3.2, 1.3)], [3.0, -3.2]),
+        ([(25.0, 1.05), (-0.5, 1.4)], [0.5, -0.5]),
+        ([(-2.0, 1.4), (-20.0, 1.05)], [-2.0, 2.0]),
+        ([(0.0, 0.0), (9.0, 1.3)], [-9.0, 9.0]),
+        ([(25.0, 1.05)], [25.0]),
+    ],
+)
+def test_both_sides_are_askew_by_the_same(slopes: list[tuple[float, float]], expected: list[float]) -> None:
+    assert straighten.agreed([straighten.Slope(*slope) for slope in slopes], straighten.Settings()) == expected
+
+
+def test_a_back_with_slanted_print_follows_the_front() -> None:
+    front, back = synthetic.scan(Receipt(angle=8, back=synthetic.BACK))
+    slanted = np.full_like(back, back[0, 0])
+    for start in range(-len(back), back.shape[1], 60):  # Bars at 45 degrees, as in advertisements.
+        rows = np.arange(len(back))
+        columns = np.clip(rows + start, 0, back.shape[1] - 12)
+        for width in range(10):
+            slanted[rows, columns + width] = 60
+    sheet = Sheet(1, [Side("front", front), Side("back", slanted)], synthetic.DPI)
+    run(sheet, ["straighten"])
+    angles = [side.notes["angle"] for side in sheet.sides]
+    assert abs(angles[0]) == pytest.approx(8, abs=0.4)
+    assert angles[1] == -angles[0]
 
 
 def test_trimming_leaves_the_margin() -> None:
