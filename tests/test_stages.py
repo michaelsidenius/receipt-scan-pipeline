@@ -10,9 +10,10 @@ from PIL import Image, ImageDraw
 
 import synthetic
 from receiptscan import ocr, pipeline, settings, stages
-from receiptscan.images import gray, ink_box
+from receiptscan.images import gray, ink_box, rotate
 from receiptscan.model import PAPER_LEVEL, Sheet, Side, Word
 from receiptscan.stages import orientation, straighten
+from receiptscan.stages.paper import find_paper
 from synthetic import Receipt
 
 CONFIG = settings.load(profile="canon-p208ii", assignments=["processing.languages=eng"])
@@ -228,6 +229,47 @@ def test_a_back_with_slanted_print_follows_the_front() -> None:
     angles = [side.notes["angle"] for side in sheet.sides]
     assert abs(angles[0]) == pytest.approx(8, abs=0.4)
     assert angles[1] == -angles[0]
+
+
+def test_a_page_on_its_side_is_not_turned_askew() -> None:
+    """The lines are upright, so no angle in the range is right; the orientation is found later."""
+    sheet = run(sheet_of(Receipt()), ["paper", "tone", "blank", "clarify", "trim"])
+    sheet.sides[0].image = np.rot90(sheet.sides[0].image).copy()
+    run(sheet, ["straighten"])
+    assert abs(sheet.sides[0].notes["angle"]) < 5
+    run(sheet, ["orientation"])
+    assert "273,45" in text_of(sheet.sides[0])
+
+
+def test_the_end_of_the_range_is_no_angle() -> None:
+    page = run(sheet_of(Receipt()), ["paper", "tone", "blank", "clarify", "trim"]).sides[0].image
+    found = [straighten.find_slope(rotate(page, angle), synthetic.DPI, straighten.Settings()) for angle in (-20, -35)]
+    assert found[0].degrees == pytest.approx(20, abs=0.4)
+    assert found[1] == straighten.Slope(0.0, 0.0)
+
+
+def scan_with_edge(letters: int, tone: int = 220) -> np.ndarray:
+    """Paper with a narrow shadow on its left, and some letters that begin right at the edge."""
+    image = np.full((1500, 1000, 3), 190, np.uint8)  # 300 dpi; the background of the profile
+    image[100:1400, 200:800] = tone
+    image[100:1400, 188:200] = 150  # 1 mm, half of what is taken away
+    for number in range(letters):
+        top = 200 + 60 * number
+        image[top : top + 8, 202:240] = 30
+        image[top + 8 : top + 40, 218:226] = 30
+    return image
+
+
+@pytest.mark.parametrize(
+    ("letters", "tone", "from_the_edge"),
+    [(0, 220, 12), (2, 220, 12), (10, 220, 0), (18, 220, 0), (10, 120, 12)],
+    ids=["no print there", "a little dirt", "letters", "letters all along", "dark paper"],
+)
+def test_letters_at_the_edge_are_not_cut(letters: int, tone: int, from_the_edge: int) -> None:
+    found = find_paper(scan_with_edge(letters, tone), 300, CONFIG.stages["paper"])
+    assert found is not None
+    first = (~found.outside)[40:330].argmax(1) * found.factor
+    assert np.abs(first - 200 - from_the_edge).max() <= found.factor
 
 
 def test_trimming_leaves_the_margin() -> None:

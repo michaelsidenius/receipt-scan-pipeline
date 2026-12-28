@@ -51,6 +51,14 @@ WORK_DPI = 75
 """Resolution for finding the edges; enough, and quick."""
 SMOOTH_ROWS = 41
 """Rows or columns averaged for the position of an edge: dents and curled corners are smoothed over."""
+CUT_INK = 0.6
+"""Print is darker than this part of the tone of the paper beside it."""
+CUT_STROKES = 4
+"""Letters are cut if this many strokes cross the line. Of 2600 edges, 16 had so many, and dirt or tears at most 2 or 3."""
+STROKE_ROWS = 6
+"""A stroke is not longer than this (at WORK_DPI); a crease or the dark edge itself is."""
+EDGE_PERCENT = 40
+"""The edge is where it is seen in this part of the lines around; letters hide it in some."""
 MIN_PAPER = 60
 """Fewer rows or columns with paper (at WORK_DPI) than this are not a sheet of paper."""
 HOLE_MM = (1.5, 8.0)
@@ -86,26 +94,51 @@ def _running_median(values: NDArray[np.intp]) -> NDArray[np.intp]:
     return result
 
 
-def _paper_mask(small: Floats, background: float, contrast: float) -> Mask:
-    """True where the image differs from the background around the paper."""
+def _paper_mask(small: Floats, background: float, contrast: float) -> tuple[Mask, Mask]:
+    """Where the image differs from the background around the paper, and where it is lighter than it."""
     margin = max(4, small.shape[1] // 40)
     around = np.median(np.concatenate([small[:, :margin], small[:, -margin:]], axis=1), axis=1)
     # Only what looks like the background is one: wide paper covers the margins.
     covered = np.abs(around - background).max(1) > contrast
     around[covered] = background
-    differs = np.abs(small - around[:, None]).max(2) > contrast
-    result: Mask = ndimage.median_filter(differs, size=5)
-    return result
+    difference = small - around[:, None]
+    differs: Mask = ndimage.median_filter(np.abs(difference).max(2) > contrast, size=5)
+    return differs, difference.min(2) > contrast
+
+
+def _paper_from(first: NDArray[np.intp], small: Floats, light: Mask, shadow: int) -> NDArray[np.intp]:
+    """Where the paper starts in every line, given where the shadow in front of it starts.
+
+    The shadow is narrower in some places than in others, so taking away its full width takes a strip of the paper, too.
+    That is welcome, since edges are often dirty or torn, unless a shop prints up to the edge. If that cuts letters,
+    the edge itself is looked for: white paper is lighter than the background, and the shadow is darker.
+    """
+    usual = first + shadow
+    around = np.minimum(usual[:, None] + np.arange(-1, 2), small.shape[1] - 1)
+    tone = np.take_along_axis(small.mean(2), around, axis=1)
+    band = np.take_along_axis(light, np.minimum(first[:, None] + np.arange(shadow + 1), light.shape[1] - 1), axis=1)
+    seen = np.where(band.any(1), band.argmax(1), shadow)
+    # A letter at the edge hides it, so the lines around tell.
+    edge: NDArray[np.intp] = first + ndimage.percentile_filter(seen, EDGE_PERCENT, size=SMOOTH_ROWS, mode="nearest")
+    cut = (tone < CUT_INK * np.percentile(tone, 70)).all(1) & (edge < usual - 1)
+    starts = np.flatnonzero(np.diff(np.concatenate([[0], cut.astype(np.int8), [0]])))
+    strokes = np.count_nonzero(starts[1::2] - starts[::2] <= STROKE_ROWS)
+    return edge if strokes >= CUT_STROKES else usual
 
 
 def find_paper(image: Pixels, dpi: int, settings: Settings) -> Found | None:
     """Tells paper from background. None = no paper found."""
     factor = max(1, round(dpi / WORK_DPI))
-    paper = _paper_mask(shrink(image, factor).astype(np.float32) / 255, settings.background, settings.contrast)
+    small = shrink(image, factor).astype(np.float32) / 255
+    paper, light = _paper_mask(small, settings.background, settings.contrast)
     outside = np.zeros_like(paper)
     scale = dpi / factor / 25.4
     # Rows first, then columns: in each, the paper lies between the first and the last mark.
-    for mask, out, shadow_mm in ((paper, outside, settings.shadow_side_mm), (paper.T, outside.T, settings.shadow_end_mm)):
+    for turned, mask, out, shadow_mm in (
+        (False, paper, outside, settings.shadow_side_mm),
+        (True, paper.T, outside.T, settings.shadow_end_mm),
+    ):
+        tones, bright = (small.swapaxes(0, 1), light.T) if turned else (small, light)
         shadow, length = round(shadow_mm * scale), mask.shape[1]
         used = mask.sum(1) >= 8
         lines = np.flatnonzero(used)
@@ -114,8 +147,10 @@ def find_paper(image: Pixels, dpi: int, settings: Settings) -> Found | None:
         first = _running_median(mask[lines].argmax(1))
         last = _running_median(length - 1 - mask[lines][:, ::-1].argmax(1))
         # An edge at the border of the scan has no shadow.
-        first = np.where(first > 1, first + shadow, 0)
-        last = np.where(last < length - 2, last - shadow, length - 1)
+        start = _paper_from(first, tones[lines], bright[lines], shadow)
+        end = length - 1 - _paper_from(length - 1 - last, tones[lines][:, ::-1], bright[lines][:, ::-1], shadow)
+        first = np.where(first > 1, start, 0)
+        last = np.where(last < length - 2, end, length - 1)
         position = np.arange(length)
         out[lines] |= (position < first[:, None]) | (position > last[:, None])
         out[~used] = True

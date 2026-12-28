@@ -48,6 +48,8 @@ class Slope:
 
 
 WORK_DPI = 75
+COARSE = 1.0
+"""Degrees between the angles that are tried first."""
 MIN_POINTS = 200
 
 
@@ -69,13 +71,16 @@ def find_slope(image: Pixels, dpi: int, settings: Settings) -> Slope:
     best, usual = 0.0, 0.0
     # Whole degrees over the full range, then finer around the best one.
     reach = settings.max_degrees
-    for step in (1.0, 0.2, 0.05):
+    for step in (COARSE, 0.2, 0.05):
         count = round(reach / step)
         angles = [best + step * number for number in range(-count, count + 1)]
         angles = [angle for angle in angles if abs(angle) <= settings.max_degrees]
         found = [_sharpness(rows, columns, angle) for angle in angles]
         best = angles[int(np.argmax(found))]
         usual = usual or float(np.median(found))
+        if step == COARSE and count and abs(best) > settings.max_degrees - COARSE:
+            # Best at the end of the range means that it goes on getting better: no lines of text, or upright ones.
+            return Slope(0.0, 0.0)
         reach = step
     return Slope(best, max(found) / usual)
 

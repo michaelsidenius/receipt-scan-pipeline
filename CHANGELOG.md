@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.2] - 2026-12-28
+
+- Paper with a lot of grain, such as recycled paper, could make a picture too big for the memory that was set aside for it. The
+  receipt then came without text, and an untouched scan would have been missing in the archive. Such pictures are now
+  written in another way.
+- A mistake while mending a page no longer costs the text.
+- Letters that a shop prints right at the edge of the paper are no longer cut in half. The strip that is taken away with the
+  shadow is narrower there, if the paper is lighter than the background of the scanner. Other pages stay as they were.
+- A receipt that was fed on its side could be turned by 25 degrees, and was then not turned upright.
+
 ## [0.7.1] - 2026-12-28
 
 - Amounts in currencies without cents, such as the Icelandic króna: "6.640" is six thousand, not 6.64.
