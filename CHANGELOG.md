@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.1] - 2026-12-28
+
+- A date printed right after a colon, as in "Date:31-12-2025", is found in the text. Such receipts were reported with
+  "date: not in the text" although the date had been read correctly.
+
 ## [0.6.0] - 2026-12-27
 
 - Receipts that are faded for the most part: print so pale that it was taken for paper is drawn again, as dark as the rest

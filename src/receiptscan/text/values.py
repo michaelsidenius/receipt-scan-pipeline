@@ -34,7 +34,10 @@ MONTHS = {
 }
 """First letters of the months in Danish, English, German, French and their neighbours."""
 
-NUMBERS = r"(?<![\d.,:])(?=(?P<a>\d{4}|\d{1,2})(?P<gap>[ ./-]{1,3})(?P<b>\d{1,2})[ ./-]{1,3}(?P<c>\d{4}|\d{2})(?![\d:]))"
+NUMBERS = (
+    r"(?<![\d.,])(?<!\d:)"  # Not inside a number or a time, but right after a word, as in "Date:31-12-2026".
+    r"(?=(?P<a>\d{4}|\d{1,2})(?P<gap>[ ./-]{1,3})(?P<b>\d{1,2})[ ./-]{1,3}(?P<c>\d{4}|\d{2})(?![\d:]))"
+)
 NAMED = (
     r"(?<!\d)(?P<day>\d{1,2})(?:st|nd|rd|th|\.)?[ -]*(?P<month>[^\W\d_]{3,9})\.?[ ,'\u2019-]*(?P<year>\d{4}|\d{2})(?![\d:])"
 )
