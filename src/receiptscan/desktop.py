@@ -28,7 +28,7 @@ log = logging.getLogger("receiptscan")
 STANDING = {"too_long", "cut_off", "jam", "rejected", "failed"}
 """Messages that stay until something is done about them."""
 GOOD = {"scanned", "fine_finished"}
-TROUBLE = STANDING | {"no_paper", "cover_open", "look_at"}
+TROUBLE = STANDING | {"no_paper", "cover_open", "cancelled", "look_at"}
 """Which kinds of event have which sound. The others have none."""
 TIMEOUT = 20
 

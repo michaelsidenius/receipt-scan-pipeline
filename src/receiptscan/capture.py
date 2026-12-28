@@ -25,7 +25,8 @@ class Captured:
     """File names; empty if nothing was scanned."""
     jammed: bool
     problem: str
-    """Why nothing was scanned: the kind of event that tells it. Empty if there are pages."""
+    """The kind of event that tells why there is nothing to deliver: nothing was scanned, or the scan was cancelled
+    and the pages are not complete. Empty if all is well."""
     message: str
     """The last line the program wrote."""
 
@@ -74,10 +75,18 @@ def problem_of(code: int, settings: Capture) -> str:
     return next((kind for kind, codes in meanings.items() if code in codes), "rejected")
 
 
+def outcome(code: int, pages: tuple[str, ...], settings: Capture) -> str:
+    """The problem of a scan with this exit code and these pages; empty if the pages can be used."""
+    if not pages:
+        return problem_of(code, settings)
+    return "cancelled" if code in settings.cancel_codes else ""
+
+
 def capture(folder: Path, settings: Capture, device: str, dpi: int) -> Captured:
     """Scans all paper in the feeder into the folder.
 
-    Pages count, not the exit code: some scanners end a batch with a jam that is none.
+    Pages count, not the exit code: some scanners end a batch with a jam that is none. Only opening the cover is
+    different, because nobody does that by accident: it cancels the scan.
     Raises OSError if the scan program cannot be started.
     """
     length = f"{settings.length_mm:g}"
@@ -92,4 +101,4 @@ def capture(folder: Path, settings: Capture, device: str, dpi: int) -> Captured:
         log.info("attempt %d: scanner refused (%s)", attempt, message)
         time.sleep(settings.retry_pause)
     log.info("scan program ended with code %d: %s; %d page(s)", code, message, len(pages))
-    return Captured(pages, code in settings.jam_codes, "" if pages else problem_of(code, settings), message)
+    return Captured(pages, code in settings.jam_codes, outcome(code, pages, settings), message)

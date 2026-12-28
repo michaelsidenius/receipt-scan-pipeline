@@ -90,6 +90,9 @@ class Capture:
     retry_pause: float = option(0.2, "Seconds between the attempts.", minimum=0)
     jam_codes: tuple[int, ...] = option((6,), "Exit codes that mean: paper jam. scanimage: 6.")
     cover_codes: tuple[int, ...] = option((8,), "Exit codes that mean: the cover is open. scanimage: 8.")
+    cancel_codes: tuple[int, ...] = option(
+        (8,), "Exit codes that cancel a scan although there are pages: opening the cover stops it. [] = use what came."
+    )
     empty_codes: tuple[int, ...] = option(
         (0, 7), "Exit codes that mean: no paper, if there is no page. scanimage: 7. Other codes count as a refusal."
     )

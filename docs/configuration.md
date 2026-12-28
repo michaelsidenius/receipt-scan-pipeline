@@ -52,6 +52,7 @@ Reading the paper with a scan program.
 | `retry_pause` | `0.2` | 0 or more | Seconds between the attempts. |
 | `jam_codes` | `[6]` | list: whole number | Exit codes that mean: paper jam. scanimage: 6. |
 | `cover_codes` | `[8]` | list: whole number | Exit codes that mean: the cover is open. scanimage: 8. |
+| `cancel_codes` | `[8]` | list: whole number | Exit codes that cancel a scan although there are pages: opening the cover stops it. [] = use what came. |
 | `empty_codes` | `[0, 7]` | list: whole number | Exit codes that mean: no paper, if there is no page. scanimage: 7. Other codes count as a refusal. |
 | `timeout` | `600` | 1 or more | Seconds after which a scan is stopped. |
 | `too_long_percent` | `92` | 1 to 100 | After a jam, print that reaches this far down the page means: the paper was too long. |

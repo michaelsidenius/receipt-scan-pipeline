@@ -28,6 +28,10 @@ text = "Push the receipt in, in the middle, until the scanner feels it. Then pre
 title = "The cover is open"
 text = "The scanner says that its cover is not closed. Press it down on both sides until it clicks. Then press the button again."
 
+[cancelled]
+title = "Scan cancelled"
+text = "The cover was opened, so there is no PDF of the scan from {time}. Take the paper out, close the cover, and scan it again."
+
 [rejected]
 title = "The scanner refuses to scan"
 text = "Take the paper out, close the scanner, unplug its cable for 5 seconds, and open it again."

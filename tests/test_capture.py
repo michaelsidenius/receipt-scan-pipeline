@@ -66,6 +66,14 @@ def test_jam(base: Path, scanner: FakeScanner, configure: Configure) -> None:
     assert result.jammed and len(result.pages) == 2
 
 
+@pytest.mark.parametrize(("codes", "problem"), [("[8]", "cancelled"), ("[]", "")])
+def test_opening_the_cover_cancels(base: Path, scanner: FakeScanner, configure: Configure, codes: str, problem: str) -> None:
+    scanner.feed(Receipt(), stop_mm=40)
+    scanner.answer(8)
+    result = capture(base / "work", configure(capture__cancel_codes=codes).capture, "", 300)
+    assert result.problem == problem and not result.jammed and len(result.pages) == 2
+
+
 def test_unfinished_pages_do_not_count(base: Path) -> None:
     folder = base / "work"
     for name in ("page_002.pnm", "page_001.pnm", "page_003.pnm.part", "scan.json"):

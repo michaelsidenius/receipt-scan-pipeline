@@ -69,7 +69,7 @@ systemctl --user enable --now receiptscan-desktop.path
 - Another viewer: `desktop.viewer`, for example `["okular", "--unique", "{file}"]` to reuse one window. `[]` = none.
 - Sounds: `desktop.player`, for example `["pw-play", "{file}"]`, or `paplay` or `aplay` on systems without PipeWire. A short ping means
   that the paper has been read and the next receipt can be fed. A long, low pooong means that something needs a look: a jam, no
-  paper, an open cover, a receipt that was cut off, or a total or date that could not be read for certain; the message says
+  paper, an open cover, a cancelled scan, a receipt that was cut off, or a total or date that could not be read for certain; the message says
   what it is. Sounds of your own: `desktop.good_sound` and `desktop.trouble_sound`.
 - Another language: `desktop.language`. By default that of the desktop, if there is a translation.
 - Another folder for the notes than `/var/lib/receiptscan`: see the top of `receiptscan-desktop.path`.
@@ -80,6 +80,9 @@ systemctl --user enable --now receiptscan-desktop.path
   two. Only worth it for faded print.
 - **Too long.** A receipt that is longer than the scanner can read is cut off and jams. A message asks to fold it in the
   middle, print outward, and feed the fold first. The half that is upside down is turned by itself.
+- **Cancel a scan by opening the cover**, for example when the paper goes in askew. No PDF is made, and a message says so. What
+  the scanner had read is in the archive, if there is one. So wait for the ping before you open the cover; if you opened it
+  too early, `receiptscan reprocess` makes the PDF. `capture.cancel_codes = []` uses whatever came instead.
 - **Files are never overwritten.** If a name is taken, the new file is called `name_2.pdf`.
 - **Names.** By default a file is named after the time of the scan. If the text is read, it can say what it is instead:
   [text.md](text.md#names-that-say-what-it-is).

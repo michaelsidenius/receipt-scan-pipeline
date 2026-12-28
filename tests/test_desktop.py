@@ -109,6 +109,7 @@ def test_a_good_scan_takes_the_message_away(
         (["scanned"], ["good"]),
         (["scanned", "finished", "look_at", "scanned", "jam"], ["good", "trouble"]),
         (["cover_open"], ["trouble"]),
+        (["cancelled"], ["trouble"]),
         (["finished", "fine_started"], []),
     ],
 )

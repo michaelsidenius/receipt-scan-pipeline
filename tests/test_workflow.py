@@ -92,6 +92,29 @@ def test_nothing_scanned(base: Path, scanner: FakeScanner, configure: Configure,
     assert events.fine_requested(config.folders.events, 15), "the request still stands"
 
 
+def test_a_cancelled_scan(base: Path, scanner: FakeScanner, configure: Configure, tmp_path: Path) -> None:
+    config = configure(processing__languages="eng")
+    events.request_fine(config.folders.events)
+    scanner.feed(Receipt())
+    scanner.answer(8)
+    assert workflow.scan(config) is None
+    assert kinds(config) == ["fine_started", "cancelled"], "neither the sound for the next one nor a PDF to look at"
+    assert list((base / "work").iterdir()) == [] and finished(base) == []
+    assert events.fine_requested(config.folders.events, 15), "the request still stands"
+    assert len(list((base / "archive").iterdir())) == 3, "the pages and their description"
+    again = tmp_path / "again"
+    assert cli.main(["--set", "processing.languages=eng", "reprocess", "--output", str(again)]) == 0
+    assert len(list(again.glob("*.pdf"))) == 1, "nothing is lost if the paper had been through already"
+
+
+def test_a_cancelled_scan_without_an_archive(base: Path, scanner: FakeScanner, configure: Configure) -> None:
+    config = configure(folders__archive=str(base / "missing"))
+    scanner.feed(Receipt())
+    scanner.answer(8, 0)
+    assert workflow.scan(config) is None
+    assert workflow.scan(config) is not None, "the next scan is not disturbed"
+
+
 def test_fine_scan(base: Path, scanner: FakeScanner, configure: Configure) -> None:
     config = configure()
     events.request_fine(config.folders.events)

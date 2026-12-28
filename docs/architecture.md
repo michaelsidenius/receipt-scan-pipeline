@@ -44,7 +44,7 @@ flowchart LR
 | Module | Its one job | Knows nothing about |
 |---|---|---|
 | `settings` | every value that can be changed: meaning, limits, sources | what the values are used for |
-| `capture` | run the scan program, try again, tell a jam from an empty feeder | images |
+| `capture` | run the scan program, try again, tell a jam from an empty feeder, notice a cancelled scan | images |
 | `job` | one folder per scan; complete or not, one process each, attempts | what is done with it |
 | `pipeline`, `stages/` | images in, better images out | files, folders, scanners, desktop |
 | `ocr` | words and where they are, through tesseract | receipts |

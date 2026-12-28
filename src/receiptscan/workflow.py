@@ -41,7 +41,9 @@ ASK_ABOUT = ("total", "date")
 
 
 def scan(config: Config) -> Path | None:
-    """Reads the paper into a new job folder. None = nothing was scanned (the reason is logged).
+    """Reads the paper into a new job folder. None = nothing was scanned, or the scan was cancelled (the reason is logged).
+
+    What came of a cancelled scan goes to the archive, in case the paper had been through already.
 
     Raises OSError if a folder or the scan program is missing.
     """
@@ -58,17 +60,19 @@ def scan(config: Config) -> Path | None:
     except OSError:
         folder.rmdir()
         raise
-    if not result.pages:
+    job = Job(folder.name, result.pages, dpi, config.capture.duplex, config.profile, result.jammed, fine)
+    if result.problem:
         # A request for a fine scan stays: it was not met.
-        log.error("nothing scanned: %s (%s)", result.problem.replace("_", " "), result.message)
+        if result.pages:
+            log.warning("scan %s: %s, no PDF is made (%s)", job.id, result.problem, result.message)
+            try_to_archive(folder, job, config)
+        else:
+            log.error("nothing scanned: %s (%s)", result.problem.replace("_", " "), result.message)
         send(events, Event(result.problem, folder.name))
         jobs.remove(folder)
         return None
     clear_fine_request(events)
-    jobs.write(
-        folder,
-        Job(folder.name, result.pages, dpi, config.capture.duplex, config.profile, result.jammed, fine),
-    )
+    jobs.write(folder, job)
     send(events, Event("scanned", folder.name))
     return folder
 
@@ -120,6 +124,14 @@ def archive(folder: Path, job: Job, config: Config) -> None:
         names.append(name)
     # Written last: a description means that all pages are there.
     write_complete(description(job, names), place / f"receipt_{job.id}.json", replace=True)
+
+
+def try_to_archive(folder: Path, job: Job, config: Config) -> None:
+    """Like ``archive``; a failure is only logged."""
+    try:
+        archive(folder, job, config)
+    except OSError as error:
+        log.warning("scan %s is not in the archive: %s", job.id, error)
 
 
 def description(job: Job, pages: Iterable[str]) -> bytes:
@@ -203,10 +215,7 @@ def show(data: bytes, job: Job, config: Config) -> None:
 def process(folder: Path, config: Config) -> Path:
     """Processes one job and delivers its PDF. Returns where it is. The job folder stays."""
     job = jobs.read_description(folder / jobs.DESCRIPTION)
-    try:
-        archive(folder, job, config)
-    except OSError as error:
-        log.warning("scan %s is not in the archive: %s", job.id, error)
+    try_to_archive(folder, job, config)
     sheets = make_sheets(folder, job, config)
     pages = pages_of(sheets)
     data = make_pdf(pages, job, config)

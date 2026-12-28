@@ -28,6 +28,10 @@ text = "Skub kvitteringen ind på midten, til scanneren tager fat. Tryk så på 
 title = "Dækslet er åbent"
 text = "Scanneren melder, at dens dæksel ikke er lukket. Tryk det ned i begge sider, til det klikker. Tryk så på knappen igen."
 
+[cancelled]
+title = "Scanningen er aflyst"
+text = "Dækslet blev åbnet, så der kommer ingen PDF af scanningen fra kl. {time}. Tag papiret ud, luk dækslet, og scan igen."
+
 [rejected]
 title = "Scanneren vil ikke scanne"
 text = "Tag papiret ud, luk scanneren, tag kablet ud i 5 sekunder, og åbn den igen."
