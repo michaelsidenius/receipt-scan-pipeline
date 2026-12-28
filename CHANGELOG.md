@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0] - 2026-12-28
+
+- **Receipts that have faded until they look blank are brought back.** The new stage `vanished` looks at sides that would be left
+  out as empty, and draws marks that are only a little darker than the paper as black print. It does so only if words can be
+  read afterwards, so empty paper stays empty. Before, such a receipt came as a white page, or only its back was kept.
+  Profiles of your own get it by adding `"vanished"` after `"tone"` to `processing.stages`.
+
 ## [0.8.0] - 2026-12-28
 
 - **Opening the cover cancels a scan**, for example when the paper goes in askew. No PDF is made of the piece that was read,

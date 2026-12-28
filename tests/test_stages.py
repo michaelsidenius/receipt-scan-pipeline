@@ -12,7 +12,7 @@ import synthetic
 from receiptscan import ocr, pipeline, settings, stages
 from receiptscan.images import gray, ink_box, rotate
 from receiptscan.model import PAPER_LEVEL, Sheet, Side, Word
-from receiptscan.stages import order, orientation, straighten
+from receiptscan.stages import order, orientation, straighten, vanished
 from receiptscan.stages.paper import find_paper
 from synthetic import Receipt
 
@@ -114,6 +114,57 @@ def test_a_leaning_crease_is_no_print() -> None:
 def test_a_sheet_with_two_empty_sides_keeps_one() -> None:
     sheet = run(sheet_of(Receipt(front=[])), ["paper", "shine_through", "tone", "blank"])
     assert len(sheet.kept()) >= 1
+
+
+VANISHED = 218
+"""Print that is hardly darker than the paper: the page looks blank."""
+FIRST_STAGES = ["paper", "shine_through", "tone", "vanished", "blank"]
+
+
+def test_print_that_has_vanished_is_brought_back() -> None:
+    without = run(sheet_of(Receipt(ink=VANISHED)), ["paper", "shine_through", "tone", "blank"])
+    assert all(side.notes["ink_mm2"] < 5 for side in without.sides)
+    sheet = run(sheet_of(Receipt(ink=VANISHED)), [*FIRST_STAGES, "clarify", "orientation"])
+    assert [side.name for side in sheet.kept()] == ["side 1"]
+    page = sheet.kept()[0]
+    assert page.notes["brought_back"]
+    assert "BOGHANDEL" in text_of(page) and "273,45" in text_of(page)
+    assert np.median(page.image) == 255
+    # A model that reads the page must see the print, too.
+    assert gray(page.natural).min() < 0.3 and page.natural.shape == page.image.shape
+
+
+def test_a_vanished_front_wins_against_a_back_with_logos() -> None:
+    sheet = run(sheet_of(Receipt(ink=VANISHED, logo_back=True)), [*FIRST_STAGES, "clarify", "orientation", "order"])
+    assert sheet.kept()[0].name == "side 1"
+    assert "273,45" in text_of(sheet.kept()[0])
+
+
+def test_pale_small_print_on_the_back_stays_away() -> None:
+    receipt = Receipt(back=["Byttes inden tredive dage med kvittering"] * 6, back_ink=VANISHED)
+    sheet = run(sheet_of(receipt), FIRST_STAGES)
+    assert sheet.sides[1].notes["vanished_words"] >= 10
+    assert "brought_back" not in sheet.sides[1].notes
+    assert sheet.sides[1].dropped
+
+
+def test_empty_paper_does_not_become_grain() -> None:
+    sheet = run(sheet_of(Receipt(front=[])), FIRST_STAGES)
+    assert not any("brought_back" in side.notes for side in sheet.sides)
+    assert all(np.median(side.image) == 255 and gray(side.image).min() > 0.5 for side in sheet.sides)
+
+
+def test_grain_and_edges_are_cleaned_but_not_decimal_points() -> None:
+    page = np.ones((400, 400), dtype=np.float32)
+    outside = np.zeros((400, 400), dtype=np.bool_)
+    outside[:, :20] = True
+    page[100:130, 100:104] = 0  # a letter,
+    page[128:131, 108:111] = 0  # the point behind it,
+    page[300:303, 300:303] = 0  # a grain that stands alone,
+    page[50:350, 21:26] = 0  # and the shadow of the edge
+    clean = vanished.without_dirt(page, outside, synthetic.DPI)
+    assert (clean[100:130, 100:104] == 0).all() and (clean[128:131, 108:111] == 0).all()
+    assert (clean[300:303, 300:303] == 1).all() and (clean[50:350, 21:26] == 1).all()
 
 
 @pytest.mark.parametrize("ink", [30, 130])

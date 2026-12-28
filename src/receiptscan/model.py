@@ -64,7 +64,8 @@ class Side:
     """What the stages measured and did, for the log and for tests."""
     natural: Pixels = field(init=False)
     """The same piece of paper in the same position as ``image``, but with the tones of the scanner.
-    Traces of faded print that the cleaning removes are still there, which helps a text reader."""
+    Traces of faded print that the cleaning removes are still there, which helps a text reader. The stage ``vanished``
+    replaces it on a page that looks blank to everybody."""
 
     def __post_init__(self) -> None:
         self.natural = self.image

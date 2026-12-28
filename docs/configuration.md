@@ -317,6 +317,22 @@ Stage `trim`: what it does is described in `src/receiptscan/stages/trim.py`.
 | `print_below` | `0.85` | 0 to 1 | What is darker than this (0-1) in any colour counts as print. |
 | `min_size_mm` | `12.7` | 1 or more | Never cut a page smaller than this; leave it whole instead. |
 
+## [vanished]
+
+Bringing back print that has nearly vanished.
+
+Stage `vanished`: what it does is described in `src/receiptscan/stages/vanished.py`.
+
+| Setting | Default | Allowed | Meaning |
+|---|---|---|---|
+| `ink_mm2` | `5.0` | 0 or more | A side with less print than this is looked at. |
+| `ink_below` | `0.55` | 0 to 1 | Print is darker than this (0-1). |
+| `stroke_mm` | `1.2` | 0.2 to 10 | Marks wider than this are folds or shadows, not strokes. |
+| `blur_mm` | `0.09` | 0 to 1 | Blur against the grain of the paper. |
+| `faintest` | `0.015` | 0.001 to 1 | Print must be darker than the paper by at least this much (0-1). |
+| `words` | `10` | 1 or more | So many words must be readable afterwards, or the side stays as it was. Empty sides: up to 6. |
+| `word_confidence` | `60` | 0 to 100 | A readable word has at least this confidence. |
+
 ## [ai]
 
 Reading with an AI service. The images are sent to it.

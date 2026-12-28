@@ -57,6 +57,8 @@ class Receipt:
     back: list[str] = field(default_factory=list)
     ink: int = 30
     """Tone of the print, 0 = black."""
+    back_ink: int | None = None
+    """Tone of the print on the back, if it is another one."""
     fade: float = 0.0
     """How much of the print of the front has gone at the right edge, 0-1; less to the left, as on old thermal paper."""
     width_mm: float = 80
@@ -81,13 +83,13 @@ def pixels(millimetres: float) -> int:
     return round(millimetres / 25.4 * DPI)
 
 
-def draw(lines: list[str], receipt: Receipt) -> Image.Image:
-    """One side of the paper, without the scanner."""
+def draw(lines: list[str], receipt: Receipt, ink: int | None = None) -> Image.Image:
+    """One side of the paper, without the scanner. ``ink``: the tone of the print if it is not that of the receipt."""
     size = pixels(receipt.width_mm), pixels(receipt.length_mm)
     image = Image.new("RGB", size, (PAPER,) * 3)
     pen = ImageDraw.Draw(image)
     for number, line in enumerate(lines):
-        pen.text((60, 90 + number * 58), line, font=font(38), fill=(receipt.ink,) * 3)
+        pen.text((60, 90 + number * 58), line, font=font(38), fill=(receipt.ink if ink is None else ink,) * 3)
     return image
 
 
@@ -166,7 +168,7 @@ def scan(receipt: Receipt, filling: int = 200) -> list[np.ndarray]:
     front = np.asarray(front_image).astype(np.float32)
     left = 1 - receipt.fade * np.linspace(0, 1, front.shape[1], dtype=np.float32)[None, :, None]
     front = PAPER - (PAPER - front) * left
-    back_image = draw_logos(receipt) if receipt.logo_back else draw(receipt.back, receipt)
+    back_image = draw_logos(receipt) if receipt.logo_back else draw(receipt.back, receipt, receipt.back_ink)
     back = np.asarray(back_image).astype(np.float32)
     if receipt.shine:
         front, back = front * _seen_through(back, receipt), back * _seen_through(front, receipt)

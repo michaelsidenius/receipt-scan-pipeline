@@ -13,6 +13,7 @@ What happens to each receipt ([details](docs/stages.md)):
 - print that shines through from the other side is removed
 - grey paper, creases and stains become white
 - faded print becomes dark, also when only part of the receipt has faded
+- a receipt that has faded until it looks blank is brought back, if words can still be found in it
 - the page is straightened (up to 25°), trimmed, and turned the right way up
 - the side with the amounts comes first; empty backs and backs with only logos are left out
 - if you want: the text becomes searchable, and shop, date, items and total are found, by tesseract on your computer or by

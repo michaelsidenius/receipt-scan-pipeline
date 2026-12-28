@@ -12,6 +12,7 @@ The log line of a side shows what each stage found, for example
 | `shine_through` | removes print of the other side; needs `paper` | `max_strength`, `default_strength` |
 | `tone` | makes tinted or grey paper, pale coloured fields, creases and stains white | `white_from` higher if very pale print is lost on a page that is not faded otherwise, `crease_mm = 0` if wide pale marks are print, `darkest_tint` higher if a pale coloured logo is lost |
 | `edge_shadow` | removes the line that the edge of the paper leaves; for scans without a visible background, instead of the three above | `max_width_mm`, `shadow_below` |
+| `vanished` | brings back print so faded that the page looks blank, if words can be read there and the other side is no better front; needs `tone` | `words` lower if a blank page is not brought back, higher if an empty page becomes full of grain |
 | `blank` | leaves out empty sides | `ink_mm2` lower if short notes are lost, higher if dirty backs are kept; `line_width_mm` higher if backs with creases or dark edges are kept |
 | `clarify` | dark print, white paper; strengthens faded print place by place | `faded_from`, `faded_fully` higher if good print becomes too heavy; `faded_black`; `bar_mm` lower if print on a small grey bar becomes black |
 | `pale_print` | on a page that is faded for the most part, draws the palest print again, which `tone` took for paper; needs `tone` | `faded_page` lower if a faded page is not improved, `1` = never; `palest` lower if creases or print of the other side become dark |

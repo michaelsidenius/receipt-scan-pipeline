@@ -12,7 +12,8 @@ length_mm = 355.5
 
 [processing]
 stages = [
-    "paper", "shine_through", "tone", "blank", "clarify", "pale_print", "straighten", "trim", "orientation", "order", "logo_back",
+    "paper", "shine_through", "tone", "vanished", "blank", "clarify", "pale_print", "straighten", "trim", "orientation",
+    "order", "logo_back",
 ]
 
 [paper]
