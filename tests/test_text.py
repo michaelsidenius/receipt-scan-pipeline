@@ -18,7 +18,7 @@ import pytest
 
 from receiptscan import pdf
 from receiptscan.settings import Text
-from receiptscan.text import answers, checks, layer, values
+from receiptscan.text import answers, checks, keywords, layer, values
 from receiptscan.text.model import Details, Item, PageText, ReadError, Reading, Span
 
 TODAY = datetime.date(2026, 12, 27)
@@ -170,6 +170,81 @@ def doubts(found: Details, page: PageText = RECEIPT) -> dict[str, str]:
 
 def test_a_receipt_without_doubts() -> None:
     assert doubts(details()) == {}
+
+
+def test_a_refund_without_doubts() -> None:
+    back = keywords.as_refund(details())
+    assert (back.total, back.vat, back.items[0].amount) == (Decimal("-400.00"), Decimal("-80.00"), Decimal("-440.00"))
+    assert keywords.as_refund(back) is back, "the model has seen it already"
+    assert keywords.as_refund(details(total=None)).vat == Decimal("80.00")
+    assert doubts(back) == {}
+    assert doubts(keywords.as_refund(details(vat=Decimal("83.00")))) == {"vat": checks.NO_SUCH_RATE}
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (["RETUR"], True),
+        (["Holt Bakery  * Refund *"], True),
+        (["RETUR 12,00"], False),
+        (["Penge gives kun retur mod bon"], False),
+        (["RETURN TO HOLT"], False),
+        ([], False),
+    ],
+)
+def test_refunds(lines: list[str], expected: bool) -> None:
+    spans = [
+        span(part, 0.1 + 0.4 * column, 0.1 * row)
+        for row, line in enumerate(lines, 1)
+        for column, part in enumerate(line.split("  "))
+    ]
+    assert keywords.is_refund([PageText(tuple(spans))], Text().refund_words) is expected
+
+
+def test_a_word_beside_a_number_is_no_refund() -> None:
+    page = PageText((span("Retur", 0.1, 0.1), span("0,00", 0.8, 0.1)))
+    assert not keywords.is_refund([page], Text().refund_words)
+
+
+@pytest.mark.parametrize(
+    ("label", "amount", "expected"),
+    [
+        ("Drikkepenge", "100,00", "100.00"),
+        ("TIP:", "12.50", "12.50"),
+        ("Tip", "", "0"),
+        ("Tipperary", "100,00", "0"),
+        ("Tip 10,00 20,00", "30,00", "0"),
+    ],
+)
+def test_tips(label: str, amount: str, expected: str) -> None:
+    page = PageText(tuple(span(text, x, 0.1) for text, x in ((label, 0.1), (amount, 0.8)) if text))
+    assert keywords.tip([page], Text().tip_words) == Decimal(expected)
+    assert keywords.tip([page], ()) == 0
+
+
+def test_a_tip_is_neither_an_item_nor_taxed() -> None:
+    tip, found = Decimal("100.00"), details(total=Decimal("500.00"))
+    page = PageText((*RECEIPT.spans, span("500,00", 0.8, 0.5)))
+    assert set(doubts(found, page)) == {"items", "vat"}
+    assert checks.check(found, [page], TODAY, RATES, 15, tip=tip) == ()
+
+
+def test_a_reading_is_read_back() -> None:
+    doubtful = checks.check(details(date=None), [RECEIPT], TODAY, RATES, 15)
+    for found in (details(), details(date=None, vat=None, items=(Item("Tap", None),)), None):
+        saved = json.loads(
+            json.dumps(Reading("ai", (RECEIPT, PageText((), False)), found, doubtful, {"tokens": 3}).as_data())
+        )
+        reading = Reading.from_data(saved)
+        assert (reading.details, reading.doubts) == (found, doubtful)
+        assert [page.complete for page in reading.pages] == [True, False]
+        assert reading.as_data() == saved
+
+
+@pytest.mark.parametrize("wrong", [{}, {"details": 3}, {"details": None, "pages": [3]}, []])
+def test_something_else_is_not_read_back(wrong: object) -> None:
+    with pytest.raises(ReadError, match="not a saved reading"):
+        Reading.from_data(wrong)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(

@@ -129,6 +129,30 @@ class Reading:
             "usage": dict(self.usage),
         }
 
+    @classmethod
+    def from_data(cls, data: Mapping[str, Any]) -> Reading:
+        """The opposite of ``as_data``. Raises ReadError if the data is something else."""
+        try:
+            found = data["details"]
+            details = None
+            if found is not None:
+                items = tuple(Item(str(item["text"]), _amount(item["amount"])) for item in found["items"])
+                date = datetime.date.fromisoformat(found["date"]) if found["date"] else None
+                amounts = {"total": _amount(found["total"]), "vat": _amount(found["vat"])}
+                details = Details(**{**found, "items": items, "date": date, **amounts})
+            pages = tuple(
+                PageText(tuple(Span(span["text"], tuple(span["box"])) for span in page["spans"]), page["complete"])
+                for page in data["pages"]
+            )
+            doubts = tuple(Doubt(**doubt) for doubt in data["doubts"])
+            return cls(data["reader"], pages, details, doubts, data["usage"])
+        except (KeyError, TypeError, ValueError, ArithmeticError) as error:
+            raise ReadError(f"this is not a saved reading: {type(error).__name__}: {error}") from error
+
+
+def _amount(text: str | None) -> Decimal | None:
+    return None if text is None else Decimal(text)
+
 
 def _plain(amount: Decimal | None) -> str | None:
     return None if amount is None else f"{amount:.2f}"

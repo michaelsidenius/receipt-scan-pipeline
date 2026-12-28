@@ -26,8 +26,8 @@ NEAR = Decimal("0.05")
 """A tax this close to that of a rate (as a part of it), but not equal, was misread."""
 
 
-def adds_up(details: Details) -> bool | None:
-    """Whether the items make the total, with or without the tax. None = cannot be said.
+def adds_up(details: Details, tip: Decimal = Decimal(0)) -> bool | None:
+    """Whether the items make the total, with or without the tax and the tip. None = cannot be said.
 
     Till receipts have prices with tax, invoices often prices without it and add the tax at the end.
     """
@@ -35,36 +35,44 @@ def adds_up(details: Details) -> bool | None:
     if details.total is None or not amounts or None in amounts:
         return None
     missing = details.total - sum((amount for amount in amounts if amount is not None), Decimal(0))
-    return abs(missing) <= CENT or (details.vat is not None and abs(missing - details.vat) <= CENT)
+    return any(abs(missing - extra) <= CENT for extra in (Decimal(0), tip, details.vat) if extra is not None)
 
 
-def tax_fits(details: Details, rates: Iterable[float]) -> bool | None:
+def tax_fits(details: Details, rates: Iterable[float], tip: Decimal = Decimal(0)) -> bool | None:
     """True = the tax is exactly that of a rate, False = it cannot be right, None = cannot be said.
 
-    A receipt with several rates has a tax in between, which proves nothing.
+    A receipt with several rates has a tax in between, which proves nothing. There is no tax on a tip.
     """
     if not details.total or details.vat is None:
         return None
-    expected = [details.total * Decimal(str(rate)) / (100 + Decimal(str(rate))) for rate in rates]
+    sign = -1 if details.total < 0 else 1  # A refund has both below zero.
+    taxed, vat = sign * details.total - tip, sign * details.vat
+    expected = [taxed * Decimal(str(rate)) / (100 + Decimal(str(rate))) for rate in rates]
     if not expected:
         return None
     # Two cents, because some tills round every line.
-    if any(abs(details.vat - tax) <= 2 * CENT for tax in expected):
+    if any(abs(vat - tax) <= 2 * CENT for tax in expected):
         return True
-    if details.vat < 0 or details.vat > max(expected) or any(abs(details.vat - tax) <= NEAR * tax for tax in expected):
+    if vat < 0 or vat > max(expected) or any(abs(vat - tax) <= NEAR * tax for tax in expected):
         return False
     return None
 
 
 def check(
-    details: Details, pages: Sequence[PageText], today: datetime.date, tax_rates: Sequence[float], max_age_years: int
+    details: Details,
+    pages: Sequence[PageText],
+    today: datetime.date,
+    tax_rates: Sequence[float],
+    max_age_years: int,
+    *,
+    tip: Decimal = Decimal(0),
 ) -> tuple[Doubt, ...]:
     """The doubts about a receipt that was scanned on the day ``today``."""
     text = "\n".join(page.text() for page in pages)
     if details.total is None and details.date is None and not values.amounts(text):
         return ()  # Not a receipt, but for example a leaflet or a ticket: nothing is missing.
     doubts = []
-    sum_right, tax_right = adds_up(details), tax_fits(details, tax_rates)
+    sum_right, tax_right = adds_up(details, tip), tax_fits(details, tax_rates, tip)
 
     if details.total is None:
         doubts.append(Doubt("total", MISSING))

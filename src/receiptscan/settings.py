@@ -146,6 +146,14 @@ class Text:
         "Tax rates in percent. A tax that comes close to one of them without being right was misread.",
     )
     max_age_years: int = option(15, "A date further back than this was misread.", minimum=1)
+    refund_words: tuple[str, ...] = option(
+        ("retur", "refund", "return", "gutschrift", "erstattung", "remboursement"),
+        "One of these alone on a line without a number means that the money was paid back: the amounts become negative.",
+    )
+    tip_words: tuple[str, ...] = option(
+        ("drikkepenge", "tip", "tips", "trinkgeld", "pourboire", "gratuity", "dricks", "driks"),
+        "An amount on a line with one of these is a tip, which is neither among the items nor taxed.",
+    )
 
 
 @dataclass(frozen=True)

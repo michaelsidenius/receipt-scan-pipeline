@@ -8,7 +8,7 @@ import logging
 from collections.abc import Sequence
 
 from ..settings import Config
-from . import checks, readers
+from . import checks, keywords, readers
 from .model import Page, ReadError, Reading
 
 log = logging.getLogger("receiptscan")
@@ -28,12 +28,22 @@ def recognise(pages: Sequence[Page], config: Config, scanned: datetime.date) -> 
         except ReadError as error:
             log.warning("reader %s: %s", name, error)
             continue
-        if reading.details:
-            doubts = checks.check(reading.details, reading.pages, scanned, config.text.tax_rates, config.text.max_age_years)
-            reading = dataclasses.replace(reading, doubts=doubts)
+        reading = examine(reading, config, scanned)
         log.info("text: %s", summary(reading))
         return reading
     return None
+
+
+def examine(reading: Reading, config: Config, scanned: datetime.date) -> Reading:
+    """The reading with what the text says about the details: the sign of the amounts, and the doubts."""
+    details, text = reading.details, config.text
+    if details is None:
+        return reading
+    if keywords.is_refund(reading.pages, text.refund_words):
+        details = keywords.as_refund(details)
+    tip = keywords.tip(reading.pages, text.tip_words)
+    doubts = checks.check(details, reading.pages, scanned, text.tax_rates, text.max_age_years, tip=tip)
+    return dataclasses.replace(reading, details=details, doubts=doubts)
 
 
 def summary(reading: Reading) -> str:

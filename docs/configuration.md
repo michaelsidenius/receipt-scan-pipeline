@@ -96,6 +96,8 @@ Making the text of the receipts searchable, and finding shop, date and amounts.
 | `message` | `true` | true or false | A message on the desktop if total or date should be looked at. |
 | `tax_rates` | `[25, 24, 22, 21, 20, 19, 17, 10, 9, 8, 7, 6, 5.5, 5]` | list: number | Tax rates in percent. A tax that comes close to one of them without being right was misread. |
 | `max_age_years` | `15` | 1 or more | A date further back than this was misread. |
+| `refund_words` | `["retur", "refund", "return", "gutschrift", "erstattung", "remboursement"]` | list: text | One of these alone on a line without a number means that the money was paid back: the amounts become negative. |
+| `tip_words` | `["drikkepenge", "tip", "tips", "trinkgeld", "pourboire", "gratuity", "dricks", "driks"]` | list: text | An amount on a line with one of these is a tip, which is neither among the items nor taxed. |
 
 ## [mend]
 
