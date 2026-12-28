@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 from collections.abc import Iterable
 from datetime import datetime
 
@@ -10,6 +9,7 @@ import img2pdf
 import numpy as np
 from PIL import Image
 
+from .images import as_jpeg
 from .model import Pixels
 
 
@@ -25,9 +25,7 @@ def encode_page(image: Pixels, dpi: int, quality: int) -> bytes:
     picture = Image.fromarray(image)
     if not has_colour(image):
         picture = picture.convert("L")
-    buffer = io.BytesIO()
-    picture.save(buffer, "JPEG", quality=quality, subsampling=0, dpi=(dpi, dpi), optimize=True)
-    return buffer.getvalue()
+    return as_jpeg(picture, quality, dpi)
 
 
 def make_pdf(pages: Iterable[tuple[Pixels, int]], quality: int, title: str, created: datetime | None) -> bytes:

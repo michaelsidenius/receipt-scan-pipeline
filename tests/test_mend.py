@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -197,11 +197,17 @@ def test_on_the_way_to_the_pdf(  # noqa: PLR0917
     assert ((lower < 100).mean() > 0.01) == complete
 
 
+@pytest.mark.parametrize("where", ["looking for harm", "making the PDF again"])
 def test_a_mistake_in_this_check_costs_only_the_check(
-    base: Path, scanner: FakeScanner, configure: Configure, monkeypatch: pytest.MonkeyPatch
+    base: Path, scanner: FakeScanner, configure: Configure, monkeypatch: pytest.MonkeyPatch, where: str
 ) -> None:
     config = configure(text__readers='["tesseract"]', mend__enabled="true", processing__languages="eng")
-    monkeypatch.setattr(mend, "mend_pages", broken)
+
+    def mended(pages: Sequence[Page], *rest: object) -> list[Page]:
+        monkeypatch.setattr(workflow, "make_pdf", broken)
+        return [dataclasses.replace(page) for page in pages]
+
+    monkeypatch.setattr(mend, "mend_pages", broken if where == "looking for harm" else mended)
     scanner.feed(Receipt())
     assert workflow.scan(config)
     assert workflow.process_pending(config)

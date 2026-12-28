@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
@@ -23,6 +25,28 @@ def to_pixels(values: Floats) -> Pixels:
     """0 to 1 as an 8 bit image; values outside are cut off."""
     result: Pixels = (np.clip(values, 0, 1) * 255 + 0.5).astype(np.uint8)
     return result
+
+
+def as_jpeg(picture: Image.Image, quality: int, dpi: int) -> bytes:
+    """The picture as a JPEG file, as small as it can be without losing more, and with the colours in full."""
+    for optimize in (True, False):
+        buffer = io.BytesIO()
+        try:
+            picture.save(buffer, "JPEG", quality=quality, subsampling=0, dpi=(dpi, dpi), optimize=optimize)
+            return buffer.getvalue()
+        except OSError:
+            # An optimized file must fit into memory that Pillow sets aside for one byte per pixel or so.
+            # Grain, as on recycled paper, can need more; without optimizing the file is written in parts.
+            if not optimize:
+                raise
+    raise AssertionError("one of the two ways returns or raises")
+
+
+def as_png(picture: Image.Image, dpi: int) -> bytes:
+    """The picture as a PNG file, which loses nothing."""
+    buffer = io.BytesIO()
+    picture.save(buffer, "PNG", dpi=(dpi, dpi))
+    return buffer.getvalue()
 
 
 def shrink(image: Pixels, factor: int) -> Pixels:

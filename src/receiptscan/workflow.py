@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import io
 import json
 import logging
 import os
@@ -24,7 +23,7 @@ from . import mend, naming, pdf, pipeline
 from .capture import capture
 from .delivery import write_complete
 from .events import PREVIEW, Event, clear_fine_request, fine_requested, send
-from .images import shrink
+from .images import as_jpeg, as_png, shrink
 from .job import Job
 from .model import Pixels, Sheet
 from .settings import Config
@@ -115,15 +114,9 @@ def archive(folder: Path, job: Job, config: Config) -> None:
     names = []
     for page in job.pages:
         picture = Image.fromarray(pipeline.read_image(folder / page))
-        buffer = io.BytesIO()
-        if lossless:
-            picture.save(buffer, "PNG", dpi=(job.dpi, job.dpi))
-        else:
-            picture.save(
-                buffer, "JPEG", quality=config.archive.jpeg_quality, subsampling=0, dpi=(job.dpi, job.dpi), optimize=True
-            )
+        data = as_png(picture, job.dpi) if lossless else as_jpeg(picture, config.archive.jpeg_quality, job.dpi)
         name = f"receipt_{job.id}_{Path(page).stem}.{'png' if lossless else 'jpg'}"
-        write_complete(buffer.getvalue(), place / name, replace=True)
+        write_complete(data, place / name, replace=True)
         names.append(name)
     # Written last: a description means that all pages are there.
     write_complete(description(job, names), place / f"receipt_{job.id}.json", replace=True)
@@ -180,12 +173,12 @@ def without_harm(data: bytes, pages: Sequence[Page], reading: Reading, job: Job,
     """The PDF, made again if the cleaning did harm to a page. A failure costs only this check."""
     try:
         mended = mend.mend_pages(pages, reading.pages, config)
+        changed = any(new is not old for new, old in zip(mended, pages))
+        return make_pdf(mended, job, config) if changed else data
     except Exception as error:
         log.error("scan %s was not checked for harm: %s: %s", job.id, type(error).__name__, error)
         log.debug("details", exc_info=True)
         return data
-    changed = any(new is not old for new, old in zip(mended, pages))
-    return make_pdf(mended, job, config) if changed else data
 
 
 def save_reading(reading: Reading, job: Job, folder: Path) -> None:
