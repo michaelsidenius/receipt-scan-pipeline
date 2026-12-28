@@ -281,6 +281,41 @@ def test_a_total_that_the_items_make_needs_no_text() -> None:
     assert "total" not in doubts(details(), PageText(()))
 
 
+def test_a_single_item_does_not_prove_the_total() -> None:
+    one = details(items=(Item("KØB", Decimal("400.00")),))
+    assert doubts(one, PageText((span("KØB 480,00", 0.1, 0.1), span("21 10 26", 0.1, 0.3)))) == {"total": checks.NOT_IN_TEXT}
+    assert doubts(one) == {}
+
+
+@pytest.mark.parametrize("printed", ["ISK 1.960", "1.960kr", "1,960", "1960"])
+def test_thousands_without_decimals(printed: str) -> None:
+    page = PageText((span(printed, 0.1, 0.1),))
+    assert "total" not in doubts(details(total=Decimal("1960.00"), items=(), vat=None), page)
+    assert "total" in doubts(details(total=Decimal("960.00"), items=(), vat=None), page)
+
+
+@pytest.mark.parametrize(
+    ("currency", "total", "expected"),
+    [
+        ("ISK", "6.640", "6640"),
+        ("isk", "6.64", "6640"),
+        ("JPY", "490", "490"),
+        ("EUR", "6.64", "6.64"),
+        ("ISK", "NaN", None),
+    ],
+)
+def test_currencies_without_cents(currency: str, total: str, expected: str | None) -> None:
+    found = answers.details(
+        f'{{"currency": "{currency}", "total": {total}, "items": [{{"text": "Tap", "amount": {total}}}]}}'
+    )
+    wanted = Decimal(expected) if expected else None
+    assert (found.total, found.items[0].amount) == (wanted, wanted)
+
+
+def test_a_space_can_stand_between_thousands_or_after_a_quantity() -> None:
+    assert values.whole_amounts("1 960") == {1, 960, 1960}
+
+
 def test_a_cash_machine_prints_whole_amounts() -> None:
     page = PageText((span("WITHDRAWAL 200 EUR", 0.1, 0.1),))
     assert "total" not in doubts(details(total=Decimal("200.00"), items=(), vat=None), page)

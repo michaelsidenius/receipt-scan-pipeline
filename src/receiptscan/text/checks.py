@@ -76,7 +76,8 @@ def check(
 
     if details.total is None:
         doubts.append(Doubt("total", MISSING))
-    elif abs(details.total) not in values.amounts(text) and not _whole_number_in(details.total, text) and not sum_right:
+    elif not _stands_in(details.total, text) and not (sum_right and len(details.items) > 1):
+        # Several amounts that make the total prove it. A single one is the same number, copied twice.
         doubts.append(Doubt("total", NOT_IN_TEXT))
     if sum_right is False:
         doubts.append(Doubt("items", DOES_NOT_ADD_UP))
@@ -94,6 +95,6 @@ def check(
     return tuple(doubts)
 
 
-def _whole_number_in(amount: Decimal, text: str) -> bool:
-    """A cash machine prints 300 EUR, without decimals."""
-    return amount == amount.to_integral_value() and str(abs(int(amount))) in text.split()
+def _stands_in(amount: Decimal, text: str) -> bool:
+    """Whether the text has this amount, with decimals or, like a cash machine's 300 EUR, without."""
+    return abs(amount) in values.amounts(text) or abs(amount) in values.whole_amounts(text)

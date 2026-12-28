@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1] - 2026-12-28
+
+- Amounts in currencies without cents, such as the Icelandic króna: "6.640" is six thousand, not 6.64.
+- Amounts printed without decimals are found in the text with a separator between the thousands, too ("ISK 1.960").
+- A receipt with a single item did not report a total that the other model had read differently, because the item "made"
+  the total. One item is only the same number twice, so it no longer counts as a proof.
+
 ## [0.7.0] - 2026-12-28
 
 - PDF files can be named after what stands on the receipt: `pdf.name = "{date}-{merchant}"` gives

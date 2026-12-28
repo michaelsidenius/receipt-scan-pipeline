@@ -125,21 +125,22 @@ def details(answer: str) -> Details:
         raise ReadError("the model's answer with the details is damaged") from error
     if not isinstance(data, dict):
         raise ReadError("the model did not answer with details")
+    currency = _text_or_none(data.get("currency"))
+    currency = currency.upper() if currency and re.fullmatch(r"[A-Za-z]{3}", currency) else None
     listed = data.get("items")
     items = tuple(
-        Item(_text_or_none(entry.get("text")) or "", values.decimal(entry.get("amount")))
+        Item(_text_or_none(entry.get("text")) or "", values.decimal(entry.get("amount"), currency))
         for entry in (listed if isinstance(listed, list) else [])
         if isinstance(entry, dict)
     )
-    currency = _text_or_none(data.get("currency"))
     printed = _text_or_none(data.get("date_printed"))
     return Details(
         merchant=_text_or_none(data.get("merchant")),
         date=values.date(printed),
         date_printed=printed,
         time=values.time(_text_or_none(data.get("time"))),
-        currency=currency.upper() if currency and re.fullmatch(r"[A-Za-z]{3}", currency) else None,
+        currency=currency,
         items=items,
-        total=values.decimal(data.get("total")),
-        vat=values.decimal(data.get("vat")),
+        total=values.decimal(data.get("total"), currency),
+        vat=values.decimal(data.get("vat"), currency),
     )

@@ -114,7 +114,7 @@ A model that cannot read a number often writes one that looks right. So nothing 
 | Reason | Meaning |
 |---|---|
 | `missing` | the model says that it is not there, or cannot be read |
-| `not in the text` | the other model read something else |
+| `not in the text` | the other model read something else. Not reported for a total that several items make |
 | `items and total do not add up` | an item was missed or misread. Items without tax, as on invoices, are fine if they make the total together with the tax |
 | `does not fit a tax rate` | the tax is close to that of a rate in `text.tax_rates`, but not right |
 | `in the future`, `too old` | the date cannot be right |

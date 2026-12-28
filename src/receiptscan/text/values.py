@@ -42,7 +42,13 @@ NAMED = (
     r"(?<!\d)(?P<day>\d{1,2})(?:st|nd|rd|th|\.)?[ -]*(?P<month>[^\W\d_]{3,9})\.?[ ,'\u2019-]*(?P<year>\d{4}|\d{2})(?![\d:])"
 )
 AMOUNT = re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+|\d+)[.,]\d{2}(?!\d)")
+WHOLE_AMOUNT = re.compile(r"(?<![\d.,])\d{1,3}(?:[., ]\d{3})+(?![.,]?\d)")
 SPACED_AMOUNT = re.compile(r"(?<![\d.,])\d{1,3}(?: \d{3})+[.,]\d{2}(?!\d)")
+
+WITHOUT_CENTS = frozenset(
+    ["BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF"]
+)
+"""Currencies that have no smaller unit (ISO 4217)."""
 
 
 def _month(name: str) -> int | None:
@@ -96,15 +102,26 @@ def amounts(text: str) -> set[Decimal]:
     return {_amount(match) for kind in (AMOUNT, SPACED_AMOUNT) for match in kind.findall(text)}
 
 
+def whole_amounts(text: str) -> set[int]:
+    """Every amount in a text that is printed without decimals: 300, 1.960 or 1,234,567."""
+    grouped = {int(re.sub(r"[., ]", "", match)) for match in WHOLE_AMOUNT.findall(text)}
+    return grouped | {int(word) for word in text.split() if word.isascii() and word.isdigit()}
+
+
 def _amount(printed: str) -> Decimal:
     return Decimal(re.sub(r"[., ]", "", printed[:-3]) + "." + printed[-2:])
 
 
-def decimal(value: object) -> Decimal | None:
-    """A number from a model's answer, rounded to two places. None for anything that is no number."""
+def decimal(value: object, currency: str | None = None) -> Decimal | None:
+    """A number from a model's answer, rounded to two places. None for anything that is no number.
+
+    In a currency without cents, 6.640 on a receipt is six thousand, which a model copies as 6.640 or 6.64.
+    """
     if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
         return None
     try:
+        if currency in WITHOUT_CENTS and value != int(value):
+            value *= 1000
         return Decimal(value).quantize(Decimal("0.01"))
-    except InvalidOperation:
+    except (InvalidOperation, ValueError, OverflowError):  # NaN and Infinity have no whole part.
         return None
