@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 from . import job as jobs
-from . import mend, pdf, pipeline
+from . import mend, naming, pdf, pipeline
 from .capture import capture
 from .delivery import write_complete
 from .events import PREVIEW, Event, clear_fine_request, fine_requested, send
@@ -203,7 +203,7 @@ def show(data: bytes, job: Job, config: Config) -> None:
         write_complete(data, config.folders.events / PREVIEW, replace=True)
     except OSError as error:
         log.warning("no preview: %s", error)
-    name = config.pdf.name.replace("{id}", job.id)
+    name = naming.file_name(config.pdf, job.id)  # Nothing has been read yet.
     send(config.folders.events, Event("fine_finished" if job.fine else "finished", job.id, f"{name}.pdf"))
 
 
@@ -221,7 +221,7 @@ def process(folder: Path, config: Config) -> Path:
     if jobs.first_time(folder, "shown"):
         show(data, job, config)
     data, reading = add_text(data, pages, job, config)
-    name = config.pdf.name.replace("{id}", job.id)
+    name = naming.file_name(config.pdf, job.id, reading)
     target = write_complete(data, config.folders.output / f"{name}.pdf")
     log.info("scan %s: delivered %s (%d kB)", job.id, target, len(data) // 1000)
     if reading and config.text.save_data and config.folders.archive != Path():

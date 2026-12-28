@@ -14,6 +14,10 @@ flowchart LR
         workflow --> pipeline
         workflow --> text[text/*<br>who reads, checks,<br>text in the PDF]
         cli --> files[files<br>receipts that are files]
+        cli --> renaming[renaming<br>PDF files of earlier scans]
+        renaming --> naming
+        renaming --> text
+        workflow --> naming[naming<br>what a file is called]
         files --> text
         workflow --> mend[mend<br>did the cleaning<br>do harm?]
         mend --> text
@@ -48,6 +52,8 @@ flowchart LR
 | `mend` | finds harm that the stages did to a page, and mends it | which stage it was |
 | `files` | receipts from images and PDF files | how they are read |
 | `pdf` | pages into one file | where it goes |
+| `naming` | the name of a finished file, safe whatever the receipt says | where the file goes |
+| `renaming` | gives PDF files that were delivered before the names wanted now | images |
 | `delivery` | a file appears whole or not at all, and never replaces another by accident | its contents |
 | `events` | short notes from the scanning part to the desktop part | how they are shown |
 | `desktop`, `messages/` | viewer and one message at a time, in the language of the user; which event has which sound | scanning |
@@ -87,7 +93,7 @@ sequenceDiagram
         P->>P: mend pages that lost print or got grain
         P->>P: put the text into the PDF
     end
-    P->>P: PDF into the output folder
+    P->>P: PDF into the output folder, named after date and shop if wanted
     P->>D: note, if total or date is doubtful
     P->>P: delete the job folder, then look for others that wait
     D->>You: open the PDF, show a message or play a sound, as soon as a note comes

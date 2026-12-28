@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-from . import __version__, desktop, doctor, events, files, settings, workflow
+from . import __version__, desktop, doctor, events, files, renaming, settings, workflow
 from . import job as jobs
 from .delivery import write_complete
 from .job import Job
@@ -60,6 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="write searchable PDF files and the data as JSON there, instead of showing the data",
     )
     read.add_argument("--jobs", type=int, default=4, metavar="N", help="files at the same time (default: 4)")
+
+    rename = commands.add_parser("rename", help="give PDF files of earlier scans the names that pdf.name asks for")
+    rename.add_argument("files", nargs="+", type=Path, metavar="FILE", help="they stay in their folder")
+    rename.add_argument("--dry-run", action="store_true", help="only show the new names")
 
     config = commands.add_parser("config", help="look at the configuration")
     config.add_argument(
@@ -130,8 +134,8 @@ def _reprocess_one(task: tuple[Job, argparse.Namespace]) -> str:
         data, reading = workflow.add_text(workflow.make_pdf(pages, job, config), pages, job, config)
         if reading and config.text.save_data:
             workflow.save_reading(reading, job, options.output)
-        name = config.pdf.name.replace("{id}", job.id)
-        return f"{job.id}: {write_complete(data, options.output / f'{name}.pdf', replace=True)}"
+        # Named after the scan, so that the results of two versions can be compared.
+        return f"{job.id}: {write_complete(data, options.output / f'receipt_{job.id}.pdf', replace=True)}"
     except Exception as error:  # one scan that fails must not stop the others
         return f"{job.id}: FAILED: {type(error).__name__}: {error}"
 
@@ -186,6 +190,20 @@ def _read(config: settings.Config, options: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _rename(config: settings.Config, options: argparse.Namespace) -> int:
+    failed = False
+    for path in options.files:
+        try:
+            new = renaming.rename(path, config, options.dry_run)
+        except (ReadError, OSError) as error:
+            log.error("%s", error)
+            failed = True
+            continue
+        if new != path:
+            print(f"{path.name} -> {new.name}")
+    return 1 if failed else 0
+
+
 def _doctor(config: settings.Config) -> int:
     results = list(doctor.check(config))
     for good, text in results:
@@ -225,6 +243,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
             return 0
         if options.command == "read":
             return _read(config, options)
+        if options.command == "rename":
+            return _rename(config, options)
         if options.command == "doctor":
             return _doctor(config)
         if options.command == "reprocess":

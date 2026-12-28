@@ -127,7 +127,19 @@ class Pdf:
     """The finished file."""
 
     jpeg_quality: int = option(90, "Quality of the pages.", minimum=30, maximum=100)
-    name: str = option("receipt_{id}", "File name without .pdf. {id} is the date and time of the scan.")
+    name: str = option(
+        "receipt_{id}",
+        "File name without .pdf. {id} is the date and time of the scan. If the text is read (text.readers), {date} is the "
+        "date on the receipt and {merchant} the shop, for example {date}-{merchant}. A name that is taken gets _2, _3 ...",
+    )
+    name_if_unknown: str = option("receipt_{id}", "The name if neither the date nor the shop in pdf.name is known.")
+    no_date: str = option("undated", "Stands for {date} if the date is not known or doubtful.")
+    no_merchant: str = option("receipt", "Stands for {merchant} if the shop is not known.")
+    merchants: tuple[str, ...] = option(
+        (),
+        'Shops as they shall be called in file names: with "Bakery", BAKERY NORTH and Bakery Ltd. are both Bakery. '
+        "The first one that fits is taken; other shops are called what the receipt says.",
+    )
 
 
 @dataclass(frozen=True)

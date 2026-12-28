@@ -30,6 +30,13 @@ def write_complete(data: bytes, target: Path, replace: bool = False) -> Path:
         temporary.unlink(missing_ok=True)
 
 
+def rename(source: Path, target: Path) -> Path:
+    """Gives a file another name, or name_2 and so on if it is taken, and returns its new path."""
+    new = _give_name(source, target)
+    source.unlink(missing_ok=True)
+    return new
+
+
 def _give_name(temporary: Path, target: Path) -> Path:
     number, candidate = 1, target
     while True:

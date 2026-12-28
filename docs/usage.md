@@ -81,6 +81,8 @@ systemctl --user enable --now receiptscan-desktop.path
 - **Too long.** A receipt that is longer than the scanner can read is cut off and jams. A message asks to fold it in the
   middle, print outward, and feed the fold first. The half that is upside down is turned by itself.
 - **Files are never overwritten.** If a name is taken, the new file is called `name_2.pdf`.
+- **Names.** By default a file is named after the time of the scan. If the text is read, it can say what it is instead:
+  [text.md](text.md#names-that-say-what-it-is).
 
 ## Text and amounts
 

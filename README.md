@@ -50,6 +50,7 @@ receiptscan scan               # what the button does
 receiptscan fine               # the next receipt is scanned at 600 dpi, for very faded ones
 receiptscan process            # finish scans that were interrupted
 receiptscan reprocess --output ~/again      # make PDFs again from the untouched scans, with today's settings
+receiptscan rename --dry-run ~/receipts/*.pdf   # names with date and shop for PDF files made before (see docs/text.md)
 receiptscan read photo.jpg     # what stands on receipts that are files already (needs a reader, see docs/text.md)
 receiptscan doctor             # is everything there?
 receiptscan config show        # every setting in use

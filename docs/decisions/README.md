@@ -11,3 +11,4 @@ Why things are as they are. A new decision gets a new number; an old one that no
 7. [Reading text with two models that check each other](0007-reading-text.md)
 8. [Arithmetic and a model look for harm together](0008-looking-for-harm.md)
 9. [Very pale print is drawn again on faded pages only](0009-pale-print-on-faded-pages.md)
+10. [File names are made from what was read, by rules](0010-names-from-the-receipt.md)

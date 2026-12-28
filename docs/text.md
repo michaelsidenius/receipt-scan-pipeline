@@ -55,7 +55,7 @@ sudo -u saned receiptscan doctor                    # asks the service for its m
 **Privacy.** The images go to the service with everything on them: shops, times, habits, and usually the last digits of a
 card. Choose one whose terms you accept, or a server of your own. The key is sent to the address in `url` and nowhere
 else, only over https (http is allowed on the computer itself), and never appears in messages or the log. Neither does
-anything that stands on a receipt. If `mend.model` is set, pages that may have been damaged by the cleaning are sent to
+anything that stands on a receipt, unless you want it [in the names of the files](#names-that-say-what-it-is). If `mend.model` is set, pages that may have been damaged by the cleaning are sent to
 the same service a second time ([why](stages.md#afterwards-did-the-cleaning-do-harm)).
 
 ## What you get
@@ -75,6 +75,37 @@ the same service a second time ([why](stages.md#afterwards-did-the-cleaning-do-h
 
 Amounts are texts, so that no program rounds them. The numbers of a span are left, top, right and bottom as parts of the
 page. Only the most useful fields are shown here.
+
+### Names that say what it is
+
+```toml
+[pdf]
+name = "{date}-{merchant}"                    # 2026-12-24-Nordlys Boghandel.pdf
+no_date = "undated"                           # undated-Nordlys Boghandel.pdf, also if the date is doubtful
+no_merchant = "receipt"                       # 2026-12-24-receipt.pdf
+name_if_unknown = "receipt_{id}"              # neither is known: named after the time of the scan
+merchants = ["Nordlys Boghandel", "Bakery"]   # one name for NORDLYS BOGHANDEL, Nordlys Boghandel Odense, ...
+```
+
+The date is the one on the receipt. Two receipts of one shop and day become `name.pdf` and `name_2.pdf`. Names in capitals
+are written like `Nordlys Boghandel`, short ones such as IKEA stay, and characters that are not allowed in file names on
+some system are left out. The PDF still opens at once, under the name of its scan; the new one is known a few seconds later.
+
+Whatever a file is called, the title inside the PDF is the id of its scan, so the untouched scan and the data can always be
+found. That is also how files from before get such names, without reading anything again:
+
+```bash
+receiptscan rename --dry-run -- /srv/paperless/consume/*.pdf > names.txt   # old -> new; without --dry-run it is done
+```
+
+The names also appear in the log, and there they tell who can read it where you shopped and when.
+
+## Refunds and tips
+
+- **A refund** has negative amounts. A card slip for goods that were taken back often shows only the word for it, alone on
+  a line, where "purchase" stands otherwise: `text.refund_words`.
+- **A tip** that the receipt adds after the items (`text.tip_words`) is in the total, but it is not missed among the items,
+  and there is no tax on it.
 
 ## Doubts
 

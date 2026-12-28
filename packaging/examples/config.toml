@@ -20,6 +20,9 @@ languages = "eng"                   # for Danish and English: "dan+eng" (package
 # lines_model = "a-model-that-sees-and-knows-positions"
 # details_model = "another-model-that-sees"
 #
+# [pdf]
+# name = "{date}-{merchant}"          # 2026-12-24-Bakery.pdf instead of receipt_20261224_183000.pdf
+#
 # [mend]                              # compares finished pages with the scan, and mends what the cleaning damaged
 # enabled = true
 # model = "another-model-that-sees"   # is asked about pages that may have got grain; leave it out if you do not want that

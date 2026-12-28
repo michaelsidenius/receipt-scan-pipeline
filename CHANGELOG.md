@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0] - 2026-12-28
+
+- PDF files can be named after what stands on the receipt: `pdf.name = "{date}-{merchant}"` gives
+  `2026-12-24-Nordlys Boghandel.pdf`. There are texts for what is not known (`pdf.no_date`, `pdf.no_merchant`,
+  `pdf.name_if_unknown`) and a list for one spelling per shop (`pdf.merchants`). The default stays `receipt_{id}`.
+- New command `receiptscan rename` gives PDF files of earlier scans such names; `--dry-run` only shows them.
+- `reprocess` always names its files after the scan, so that the results of two versions can be compared.
+- A back with slanted advertisements was turned until they were level. Both sides of a sheet are now turned by the same
+  angle if they disagree (`straighten.disagree_degrees`).
+- Refunds have negative amounts also if only the word for it says so, as on card slips (`text.refund_words`).
+- A tip is no longer reported as "items and total do not add up" (`text.tip_words`).
+
 ## [0.6.1] - 2026-12-28
 
 - A date printed right after a colon, as in "Date:31-12-2025", is found in the text. Such receipts were reported with

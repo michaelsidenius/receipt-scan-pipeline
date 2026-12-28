@@ -104,6 +104,19 @@ def test_a_searchable_pdf(base: Path, scanner: FakeScanner, with_ai: Configure, 
     assert {request["model"] for request in fake.requests} == {"lines-model", "details-model"}
 
 
+def test_the_name_says_what_it_is(base: Path, scanner: FakeScanner, with_ai: Configure, fake: FakeService) -> None:
+    fake.details = {**DETAILS, "total": None}
+    config = with_ai(pdf__name="{date}-{merchant}")
+    finished, notes = scanned(config, scanner, base)
+    assert finished.name == "2026-12-24-Nordlys Boghandel.pdf"
+    assert notes[0].file.startswith("receipt_"), "it is shown before it is read"
+    assert notes[1].file == finished.name
+    scanner.feed(Receipt())
+    workflow.scan(config)
+    assert workflow.process_pending(config)
+    assert sorted(path.name for path in (base / "output").iterdir())[1:] == ["2026-12-24-Nordlys Boghandel_2.pdf"]
+
+
 def test_the_image_does_not_change(base: Path, scanner: FakeScanner, with_ai: Configure) -> None:
     config = with_ai()
     finished, _ = scanned(config, scanner, base)
