@@ -22,20 +22,22 @@ def has_colour(image: Pixels) -> bool:
     return bool(np.count_nonzero(difference > 24) > 20)
 
 
-def encode_page(image: Pixels, dpi: int, quality: int) -> bytes:
-    """One page as JPEG; gray if it has no colours, which is smaller."""
+def encode_page(image: Pixels, dpi: int, quality: int, true_colours: bool = False) -> bytes:
+    """One page as JPEG; gray if it has no colours worth keeping, which is smaller, unless ``true_colours`` is set."""
     picture = Image.fromarray(image)
-    if not has_colour(image):
+    if not true_colours and not has_colour(image):
         picture = picture.convert("L")
     return as_jpeg(picture, quality, dpi)
 
 
-def make_pdf(pages: Iterable[tuple[Pixels, int]], quality: int, title: str, created: datetime | None) -> bytes:
+def make_pdf(
+    pages: Iterable[tuple[Pixels, int]], quality: int, title: str, created: datetime | None, true_colours: bool = False
+) -> bytes:
     """The PDF file with these images, given with their resolution.
 
     ``created`` is the time of the scan. The same pages always give the same file.
     """
-    encoded = [encode_page(image, dpi, quality) for image, dpi in pages]
+    encoded = [encode_page(image, dpi, quality, true_colours) for image, dpi in pages]
     dates = {"creationdate": created, "moddate": created} if created else {"nodate": True}
     result: bytes = img2pdf.convert(encoded, title=title, producer="receiptscan", engine=img2pdf.Engine.internal, **dates)
     return result

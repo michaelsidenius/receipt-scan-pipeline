@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-from . import __version__, archive, desktop, doctor, events, files, renaming, settings, workflow
+from . import __version__, archive, desktop, doctor, events, files, originals, renaming, settings, workflow
 from . import job as jobs
 from .delivery import write_complete
 from .job import Job
@@ -47,8 +47,16 @@ def build_parser() -> argparse.ArgumentParser:
     again = commands.add_parser("reprocess", help="process scans from the archive again")
     again.add_argument("--output", type=Path, required=True, metavar="FOLDER", help="folder for the PDF files")
     again.add_argument("--jobs", type=int, default=4, metavar="N", help="scans at the same time (default: 4)")
-    again.add_argument("--dpi", type=int, default=300, help="for scans without a description (default: 300)")
+    again.add_argument(
+        "--dpi", type=int, default=archive.USUAL_DPI, help="for scans without a description (default: %(default)s)"
+    )
     again.add_argument("scans", nargs="*", metavar="ID", help="for example 20261224_183000; default: all")
+
+    original = commands.add_parser("original", help="make a PDF of the untouched paper, for example to show it in a shop")
+    original.add_argument("--output", type=Path, required=True, metavar="FOLDER", help="folder for the PDF files")
+    original.add_argument(
+        "receipts", nargs="+", metavar="RECEIPT", help="a finished PDF, whatever its name is now, or the id of a scan"
+    )
 
     read = commands.add_parser("read", help="read the text of receipts that are files: photos, scans, PDF files of images")
     read.add_argument("files", nargs="+", type=Path, metavar="FILE", help="each file is one receipt, the right way up")
@@ -126,13 +134,28 @@ def _reprocess(config: settings.Config, options: argparse.Namespace) -> int:
     options.output.mkdir(parents=True, exist_ok=True)
     if options.output.resolve() == config.folders.output.resolve():
         raise settings.ConfigError("--output must not be folders.output: compare the results first")
-    todo = [(job, options) for job in archive.find(options.scans, options.dpi, config)]
+    todo = [(job, options) for job in archive.find(options.scans, config, options.dpi)]
     failed = 0
     # Fresh processes: a copy of one that has threads can wait for ever for a lock that nobody holds any more.
     with ProcessPoolExecutor(max(1, options.jobs), mp_context=multiprocessing.get_context("spawn")) as pool:
         for line in pool.map(_reprocess_one, todo):
             print(line)
             failed += "FAILED" in line
+    return 1 if failed else 0
+
+
+def _original(config: settings.Config, options: argparse.Namespace) -> int:
+    originals.check_folders(options.output, config)
+    if not options.verbose:
+        log.setLevel(logging.WARNING)  # What the stages found is of no interest here.
+    options.output.mkdir(parents=True, exist_ok=True)
+    failed = False
+    for receipt in options.receipts:
+        try:
+            print(originals.deliver(receipt, options.output, config))
+        except (jobs.JobError, ReadError, OSError) as error:
+            log.error("%s", error)
+            failed = True
     return 1 if failed else 0
 
 
@@ -223,6 +246,8 @@ def main(arguments: Sequence[str] | None = None) -> int:
             return 0
         if options.command == "read":
             return _read(config, options)
+        if options.command == "original":
+            return _original(config, options)
         if options.command == "rename":
             return _rename(config, options)
         if options.command == "doctor":

@@ -44,7 +44,8 @@ def _from_pdf(data: bytes, path: Path) -> list[Page]:
     pages = []
     with pikepdf.open(io.BytesIO(data)) as document:
         for number, page in enumerate(document.pages, start=1):
-            images = list(page.images.values())
+            # What belongs to a layer lies over the page, or is hidden: not the page itself.
+            images = [image for image in page.images.values() if "/OC" not in image]
             if len(images) != 1 or _turned(page):
                 # Positions on the image are only positions on the page if the image is all there is.
                 raise ReadError(f"{path}: page {number} is not a single upright image")

@@ -19,6 +19,7 @@ What happens to each receipt ([details](docs/stages.md)):
 - if you want: the text becomes searchable, and shop, date, items and total are found, by tesseract on your computer or by
   two vision models that check each other ([how](docs/text.md))
 - if you want: finished pages are compared with the untouched scan, and what the cleaning damaged is mended
+- if you want: the untouched page is in the PDF, too, as a layer that can be turned on
 
 Scanning takes a few seconds and the rest happens in the background, so the next receipt can follow at once. Nothing is
 lost if the disk is full or the computer is switched off: a scan is kept until its PDF is delivered.
@@ -51,6 +52,7 @@ receiptscan scan               # what the button does
 receiptscan fine               # the next receipt is scanned at 600 dpi, for very faded ones
 receiptscan process            # finish scans that were interrupted
 receiptscan reprocess --output ~/again      # make PDFs again from the untouched scans, with today's settings
+receiptscan original --output ~/shop receipt.pdf   # a PDF of the paper as it is, for a guarantee claim
 receiptscan rename --dry-run ~/receipts/*.pdf   # names with date and shop for PDF files made before (see docs/text.md)
 receiptscan read photo.jpg     # what stands on receipts that are files already (needs a reader, see docs/text.md)
 receiptscan doctor             # is everything there?

@@ -22,6 +22,11 @@ flowchart LR
         workflow --> mend[mend<br>did the cleaning<br>do harm?]
         mend --> text
         workflow --> pdf
+        workflow --> originals[originals<br>the untouched page<br>as a layer or a PDF]
+        cli --> originals
+        originals --> archive
+        originals --> pipeline
+        originals --> pdf
         workflow --> delivery
         workflow --> archive[archive<br>untouched scans]
         cli --> archive
@@ -53,7 +58,8 @@ flowchart LR
 | `text/` | what stands on the pages, what is doubtful, and the text in the PDF | scanners, folders, desktop |
 | `mend` | finds harm that the stages did to a page, and mends it | which stage it was |
 | `files` | receipts from images and PDF files | how they are read |
-| `pdf` | pages into one file | where it goes |
+| `pdf` | pages into one file, and more content over them | where it goes |
+| `originals` | the page as the scanner saw it: a layer in the PDF, or a PDF of its own | what the stages do |
 | `naming` | the name of a finished file, safe whatever the receipt says | where the file goes |
 | `renaming` | gives PDF files that were delivered before the names wanted now | images |
 | `archive` | keeps untouched scans and finds them again | what is made of them |
@@ -90,6 +96,7 @@ sequenceDiagram
     P->>P: claim the job (lock)
     P->>P: copy to the archive
     P->>P: stages, one sheet after the other
+    P->>P: make the PDF, with the untouched pages as a hidden layer if wanted
     P->>D: PDF to look at, and a note
     opt a reader is chosen
         P->>P: read the text, check it
@@ -137,11 +144,12 @@ in [stages.md](stages.md).
 After the first stage bare paper has one fixed tone (`PAPER_LEVEL`), so all later stages can use the same limits for every
 scanner. Sizes in settings are millimetres on paper.
 
-Every side has two images that are turned and cut together (`Side.reshape`): `image`, which the stages clean, and
+Every side has images that are turned and cut together (`Side.reshape`): `image`, which the stages clean, and
 `natural`, which keeps the tones of the scanner. The PDF shows the first; models for reading get the second. Between `tone`
 and the first stage that moves the page there is a third, `evened`: the page as it was before nearly white became white,
 for `vanished` and `pale_print`. On a page that looked blank, `vanished` replaces `natural`, too, because a model cannot read
-there either.
+there either. `original` is what `natural` was before that: nothing replaces it, and people see it who ask for the paper itself
+([decision 12](decisions/0012-the-original-in-the-pdf.md)).
 
 ## The text
 
@@ -183,7 +191,7 @@ How to use it is in [text.md](text.md), why it is done this way in [decision 7](
 
 ## What it relies on
 
-numpy, SciPy and Pillow for images, img2pdf for the PDF, pikepdf for the text in it, tesseract for text; all from the
+numpy, SciPy and Pillow for images, img2pdf for the PDF, pikepdf for the text and the layer in it, tesseract for text; all from the
 distribution. AI services are asked with Python's own `urllib`. Notes to the
 desktop are files, not D-Bus, because the button's service runs outside the desktop session
 ([decision 4](decisions/0004-notes-as-files.md)).

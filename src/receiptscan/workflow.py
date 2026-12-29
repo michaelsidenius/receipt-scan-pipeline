@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import archive, mend, naming, pdf, pipeline
+from . import archive, mend, naming, originals, pdf, pipeline
 from . import job as jobs
 from .capture import capture
 from .delivery import write_complete
@@ -114,13 +114,14 @@ def make_pages(folder: Path, job: Job, config: Config) -> list[Page]:
 
 def pages_of(sheets: Iterable[Sheet]) -> list[Page]:
     """The sides that are kept."""
-    return [Page(side.image, side.natural, sheet.dpi) for sheet in sheets for side in sheet.kept()]
+    return [Page(side.image, side.natural, sheet.dpi, side.original) for sheet in sheets for side in sheet.kept()]
 
 
 def make_pdf(pages: Sequence[Page], job: Job, config: Config) -> bytes:
-    """The PDF of these pages, still without text."""
+    """The PDF of these pages, still without text; with the originals as a layer if that is wanted."""
     images = [(page.image, page.dpi) for page in pages]
-    return pdf.make_pdf(images, config.pdf.jpeg_quality, job.id, jobs.time_of(job.id))
+    data = pdf.make_pdf(images, config.pdf.jpeg_quality, job.id, jobs.time_of(job.id))
+    return originals.add_layer(data, pages, config.pdf) if config.pdf.original_layer else data
 
 
 def add_text(data: bytes, pages: Sequence[Page], job: Job, config: Config) -> tuple[bytes, Reading | None]:

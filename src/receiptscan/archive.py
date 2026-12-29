@@ -24,6 +24,9 @@ from .settings import Config
 
 log = logging.getLogger("receiptscan")
 
+USUAL_DPI = 300
+"""For scans without a description."""
+
 
 def keep(folder: Path, job: Job, config: Config) -> None:
     """Keeps the untouched scan, small but as good as it was. Without the filling below the paper."""
@@ -55,7 +58,7 @@ def description(job: Job, pages: Iterable[str]) -> bytes:
     return (json.dumps({**dataclasses.asdict(job), "pages": list(pages)}, indent=2) + "\n").encode()
 
 
-def find(wanted: Sequence[str], dpi: int, config: Config) -> list[Job]:
+def find(wanted: Sequence[str], config: Config, dpi: int = USUAL_DPI) -> list[Job]:
     """Scans in the archive, with or without a description; all of them if none is named.
 
     ``dpi`` is for scans without a description. Raises JobError for an unknown id.

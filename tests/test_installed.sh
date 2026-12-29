@@ -47,6 +47,8 @@ PYTHON
 # Starts processes of its own, which load the start program again.
 env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan reprocess --output "$odd/again"
 [ "$(find "$odd/again" -name '*.pdf' | wc -l)" = 1 ]
+env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan original --output "$odd/shop" "$odd"/output/*.pdf
+[ "$(find "$odd/shop" -name '*.pdf' | wc -l)" = 1 ]
 env -i PATH=/usr/bin:/bin RECEIPTSCAN_CONFIG="$work/config.toml" receiptscan config check
 for folder in /var/spool/receiptscan /var/lib/receiptscan; do
     if command -v systemd-tmpfiles >/dev/null; then

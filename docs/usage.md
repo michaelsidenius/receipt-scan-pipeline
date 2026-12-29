@@ -107,6 +107,36 @@ python3 tools/compare_results.py ~/before ~/compare      # from the source: what
 
 `reprocess` never writes to `folders.output`; look at the result first. The archive is not cleaned up by the program.
 
+## Seeing the paper itself
+
+The PDF shows the cleaned page. There are two ways to see what the receipt really looks like.
+
+**In the PDF.** With this in the configuration, every new PDF has the untouched page as a hidden layer, exactly over the cleaned
+one:
+
+```toml
+[pdf]
+original_layer = true
+original_title = "Original scan"      # what the viewer calls it
+```
+
+| Viewer | Where to turn it on |
+|---|---|
+| Okular, Evince, Adobe Reader | side panel, *Layers* |
+| Firefox | sidebar, *Layers* |
+
+Chrome and many programs on phones show the cleaned page and cannot turn layers on. Files become two to three times as big. PDF
+files made before get the layer when their scans are processed again (see above).
+
+**As a PDF of its own**, for example to show a receipt in a shop. It needs the archive:
+
+```bash
+receiptscan original --output ~/Desktop ~/receipts/2026-12-24-Bakery.pdf      # or the id of the scan
+```
+
+This one has no layers, so every program shows it, and the whole paper is there with its edges, in the best quality that the archive
+has. The PDF may have been renamed in the meantime: its title says which scan it belongs to.
+
 ## When something goes wrong
 
 `journalctl -t receiptscan` shows every scan: how often the scanner refused, what each stage found, where the PDF went.

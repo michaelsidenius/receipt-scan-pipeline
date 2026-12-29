@@ -26,6 +26,8 @@ class Page:
     natural: Pixels
     """The same with the tones of the scanner: faint traces of print are still there."""
     dpi: int
+    original: Pixels | None = None
+    """What the paper really looks like, in the same position, if somebody may want to see it. Readers do not need it."""
 
 
 Box = tuple[float, float, float, float]

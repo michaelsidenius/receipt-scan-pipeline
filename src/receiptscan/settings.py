@@ -143,6 +143,13 @@ class Pdf:
         'Shops as they shall be called in file names: with "Bakery", BAKERY NORTH and Bakery Ltd. are both Bakery. '
         "The first one that fits is taken; other shops are called what the receipt says.",
     )
+    original_layer: bool = option(
+        False,
+        "Put the page as the scanner saw it into the PDF, too, as a layer that is hidden until somebody turns it on in the "
+        "viewer. The file becomes two to three times as big.",
+    )
+    original_quality: int = option(85, "JPEG quality of the pages in that layer.", minimum=30, maximum=100)
+    original_title: str = option("Original scan", "What viewers call the layer.")
 
 
 @dataclass(frozen=True)

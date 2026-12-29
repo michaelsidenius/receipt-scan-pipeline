@@ -66,21 +66,24 @@ class Side:
     """The same piece of paper in the same position as ``image``, but with the tones of the scanner.
     Traces of faded print that the cleaning removes are still there, which helps a text reader. The stage ``vanished``
     replaces it on a page that looks blank to everybody."""
+    original: Pixels = field(init=False)
+    """Like ``natural``, but no stage ever replaces it: what the paper really looks like, for people who want to see it."""
 
     def __post_init__(self) -> None:
-        self.natural = self.image
+        self.natural = self.original = self.image
 
     def reshape(self, change: Callable[[Pixels], Pixels]) -> None:
-        """Turns, cuts or moves the page: does the same to ``image`` and ``natural``.
+        """Turns, cuts or moves the page: does the same to ``image``, ``natural`` and ``original``.
 
         ``change`` must depend on the position of pixels only, not on their tones. ``evened`` ends here: no
         later stage needs it. ``outside`` is not
         changed; a stage that has no new one for it sets it to None.
         """
         self.evened = None
-        same = self.natural is self.image
-        self.image = change(self.image)
-        self.natural = self.image if same else change(self.natural)
+        # Often two of them, or all, are one and the same image: that is changed once.
+        images = {id(image): image for image in (self.image, self.natural, self.original)}
+        changed = {key: change(image) for key, image in images.items()}
+        self.image, self.natural, self.original = (changed[id(image)] for image in (self.image, self.natural, self.original))
 
 
 @dataclass

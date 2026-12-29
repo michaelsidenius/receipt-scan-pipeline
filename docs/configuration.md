@@ -89,6 +89,9 @@ The finished file.
 | `no_date` | `"undated"` | text | Stands for {date} if the date is not known or doubtful. |
 | `no_merchant` | `"receipt"` | text | Stands for {merchant} if the shop is not known. |
 | `merchants` | `[]` | list: text | Shops as they shall be called in file names: with "Bakery", BAKERY NORTH and Bakery Ltd. are both Bakery. The first one that fits is taken; other shops are called what the receipt says. |
+| `original_layer` | `false` | true or false | Put the page as the scanner saw it into the PDF, too, as a layer that is hidden until somebody turns it on in the viewer. The file becomes two to three times as big. |
+| `original_quality` | `85` | 30 to 100 | JPEG quality of the pages in that layer. |
+| `original_title` | `"Original scan"` | text | What viewers call the layer. |
 
 ## [text]
 

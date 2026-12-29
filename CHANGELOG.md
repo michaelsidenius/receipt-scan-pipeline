@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.10.0] - 2026-12-29
+
+- **The untouched page can be in the PDF, too**, as a layer that is hidden until somebody turns it on in the viewer:
+  `pdf.original_layer = true`, with `pdf.original_quality` and `pdf.original_title`. Off by default, because files become two to
+  three times as big.
+- **New command `receiptscan original`**: a PDF of the paper as it is, whole and in full quality, for example for a guarantee
+  claim. It is made from the archive and needs only the finished PDF, whatever that is called now, or the id of the scan.
+- `receiptscan read` accepts PDF files that have layers over the page.
+
 ## [0.9.0] - 2026-12-28
 
 - **Receipts that have faded until they look blank are brought back.** The new stage `vanished` looks at sides that would be left

@@ -132,6 +132,7 @@ def test_print_that_has_vanished_is_brought_back() -> None:
     assert np.median(page.image) == 255
     # A model that reads the page must see the print, too.
     assert gray(page.natural).min() < 0.3 and page.natural.shape == page.image.shape
+    assert gray(page.original).min() > 0.6 and page.original.shape == page.image.shape, "how pale it really is stays known"
 
 
 def test_a_vanished_front_wins_against_a_back_with_logos() -> None:
@@ -474,6 +475,7 @@ def test_the_natural_image_stays_in_step() -> None:
     assert len(sheet.kept()) == 2
     for side in sheet.kept():
         assert side.natural.shape == side.image.shape
+        assert side.original is side.natural, "one image, changed once"
         clean, natural = gray(side.image), gray(side.natural)
         ink = clean < 0.6
         assert natural[ink].mean() > clean[ink].mean() + 0.1, "only the clean page was made darker"
