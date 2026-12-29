@@ -136,7 +136,7 @@ def details(answer: str) -> Details:
     printed = _text_or_none(data.get("date_printed"))
     return Details(
         merchant=_text_or_none(data.get("merchant")),
-        date=values.date(printed),
+        date=values.date(printed, currency),
         date_printed=printed,
         time=values.time(_text_or_none(data.get("time"))),
         currency=currency,

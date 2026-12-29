@@ -90,7 +90,7 @@ def check(
         doubts.append(Doubt("date", IN_THE_FUTURE))
     elif details.date.year < today.year - max_age_years:
         doubts.append(Doubt("date", TOO_OLD))
-    elif details.date not in set(values.dates(text)):
+    elif details.date not in set(values.dates(text, details.currency)):
         doubts.append(Doubt("date", NOT_IN_TEXT))
     return tuple(doubts)
 

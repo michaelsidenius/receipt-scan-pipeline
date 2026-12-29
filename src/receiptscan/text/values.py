@@ -1,7 +1,8 @@
 """Dates, times and amounts as shops print them.
 
 A model is asked for the date exactly as it is printed, and the meaning is worked out here: "21 10 26" is the
-21st of October for this file, always, while a model sometimes takes the first number for the year.
+21st of October for this file, always, while a model sometimes takes the first number for the year. Only where people
+write the year first, "26/10/21" is that day; the currency of the receipt tells where it is from.
 """
 
 from __future__ import annotations
@@ -50,6 +51,9 @@ WITHOUT_CENTS = frozenset(
 )
 """Currencies that have no smaller unit (ISO 4217)."""
 
+YEAR_FIRST = frozenset(["CNY", "HUF", "JPY", "KRW", "MNT", "SEK", "TWD"])
+"""Currencies of countries whose short dates begin with the year, also with two digits (Unicode CLDR)."""
+
 
 def _month(name: str) -> int | None:
     name = name.casefold()
@@ -63,11 +67,20 @@ def _date(year: int, month: int | None, day: int) -> datetime.date | None:
         return None
 
 
-def dates(text: str) -> Iterator[datetime.date]:
-    """Every date in a text. The day comes first unless a year with four digits does."""
+def _date_of_numbers(a: str, b: str, c: str, *, year_first: bool) -> datetime.date | None:
+    """The date that three numbers mean; ``b`` is always the month. A year with four digits is one wherever it stands."""
+    if len(c) <= 2 and (len(a) == 4 or (year_first and len(a) == 2)):
+        return _date(int(a), int(b), int(c))
+    return _date(int(c), int(b), int(a))
+
+
+def dates(text: str, currency: str | None = None) -> Iterator[datetime.date]:
+    """Every date in a text.
+
+    The day comes first unless a year with four digits does, or the ``currency`` is one of ``YEAR_FIRST``.
+    """
     for match in re.finditer(NUMBERS, text):
-        a, b, c = match["a"], int(match["b"]), match["c"]
-        found = _date(int(a), b, int(c)) if len(a) == 4 and len(c) == 2 else _date(int(c), b, int(a))
+        found = _date_of_numbers(match["a"], match["b"], match["c"], year_first=currency in YEAR_FIRST)
         if found:
             yield found
     for match in re.finditer(NAMED, text):
@@ -76,11 +89,14 @@ def dates(text: str) -> Iterator[datetime.date]:
             yield found
 
 
-def date(printed: str | None) -> datetime.date | None:
-    """The one date in a text. None if there is none, or if a character of it could not be read."""
+def date(printed: str | None, currency: str | None = None) -> datetime.date | None:
+    """The one date in a text. None if there is none, or if a character of it could not be read.
+
+    ``currency``: see ``dates``.
+    """
     if not printed or "?" in printed:
         return None
-    return next(dates(printed), None)
+    return next(dates(printed, currency), None)
 
 
 def time(printed: str | None) -> str | None:

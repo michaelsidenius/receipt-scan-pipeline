@@ -54,6 +54,31 @@ def test_dates(printed: str | None, expected: str | None) -> None:
 
 
 @pytest.mark.parametrize(
+    ("printed", "currency", "expected"),
+    [
+        ("24/05/17", "HUF", "2024-05-17"),
+        ("24.05.17. 9:15", "HUF", "2024-05-17"),
+        ("2024.05.17.", "HUF", "2024-05-17"),
+        ("17.05.2024", "HUF", "2024-05-17"),
+        ("24/05/17", "EUR", "2017-05-24"),
+        ("24/05/17", None, "2017-05-24"),
+    ],
+)
+def test_the_year_comes_first_where_people_write_it_so(printed: str, currency: str | None, expected: str) -> None:
+    found = values.date(printed, currency)
+    assert found is not None
+    assert found.isoformat() == expected
+
+
+def test_a_date_with_the_year_first_is_found_in_the_text() -> None:
+    answer = '{"merchant": "Kis Bolt", "date_printed": "24/05/17", "currency": "HUF", "items": [], "total": 1200}'
+    details = answers.details(answer)
+    page = PageText((Span("24/05/17", (0, 0, 9, 9)), Span("1 200 Ft", (0, 9, 9, 18))))
+    assert details.date == datetime.date(2024, 5, 17)
+    assert checks.check(details, [page], TODAY, RATES, 30) == ()
+
+
+@pytest.mark.parametrize(
     ("printed", "expected"),
     [
         ("9:05", "09:05"),
