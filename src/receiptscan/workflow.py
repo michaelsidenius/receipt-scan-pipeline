@@ -107,17 +107,9 @@ def has_print(image: Pixels, dpi: int) -> bool:
     return bool(dark * (4 * 25.4 / dpi) ** 2 >= PRINT_MM2)
 
 
-def make_sheets(folder: Path, job: Job, config: Config) -> list[Sheet]:
-    """The sheets of a job, processed."""
-    sheets = pipeline.load_sheets([folder / page for page in job.pages], job.dpi, job.duplex, config)
-    for sheet in sheets:
-        pipeline.process(sheet, config)
-    return sheets
-
-
 def make_pages(folder: Path, job: Job, config: Config) -> list[Page]:
     """The finished pages of a job, in the order of the PDF."""
-    return pages_of(make_sheets(folder, job, config))
+    return pages_of(pipeline.make_sheets(folder, job, config))
 
 
 def pages_of(sheets: Iterable[Sheet]) -> list[Page]:
@@ -184,7 +176,7 @@ def process(folder: Path, config: Config) -> Path:
     """Processes one job and delivers its PDF. Returns where it is. The job folder stays."""
     job = jobs.read_description(folder / jobs.DESCRIPTION)
     archive.try_to_keep(folder, job, config)
-    sheets = make_sheets(folder, job, config)
+    sheets = pipeline.make_sheets(folder, job, config)
     pages = pages_of(sheets)
     data = make_pdf(pages, job, config)
     # Reading the text can take some seconds more, and nobody should wait for that to see the page.

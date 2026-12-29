@@ -12,6 +12,7 @@ from PIL import Image
 
 from . import ocr, stages
 from .images import shrink
+from .job import Job
 from .model import Pixels, Sheet, Side
 from .settings import Config
 
@@ -68,3 +69,11 @@ def process(sheet: Sheet, config: Config) -> None:
     for side in sheet.sides:
         notes = ", ".join(f"{name}={value}" for name, value in side.notes.items())
         log.info("%s: %s%s", side.name, f"left out: {side.dropped}; " if side.dropped else "", notes)
+
+
+def make_sheets(folder: Path, job: Job, config: Config) -> list[Sheet]:
+    """The sheets of a job, processed."""
+    sheets = load_sheets([folder / page for page in job.pages], job.dpi, job.duplex, config)
+    for sheet in sheets:
+        process(sheet, config)
+    return sheets

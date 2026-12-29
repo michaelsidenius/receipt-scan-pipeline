@@ -49,7 +49,7 @@ def _from_pdf(data: bytes, path: Path) -> list[Page]:
                 # Positions on the image are only positions on the page if the image is all there is.
                 raise ReadError(f"{path}: page {number} is not a single upright image")
             picture = pikepdf.PdfImage(images[0]).as_pil_image()
-            left, _, right, _ = layer.media_box(page)
+            left, _, right, _ = pdf.media_box(page)
             pages.append(_page(picture, max(1, round(picture.width / (right - left) * 72))))
     return pages
 

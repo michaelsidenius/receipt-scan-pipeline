@@ -10,10 +10,10 @@ from __future__ import annotations
 import io
 from collections.abc import Sequence
 from importlib import resources
-from typing import Any
 
 import pikepdf
 
+from ..pdf import media_box, write_over
 from .model import PageText, Span
 
 FONT_NAME = "/ReceiptText"
@@ -40,13 +40,6 @@ end
 end
 """
 """Says that the codes in the page are Unicode."""
-
-
-def media_box(page: pikepdf.Page) -> tuple[float, float, float, float]:
-    """Left, bottom, right and top of a page in points."""
-    values: Any = page.mediabox
-    left, bottom, right, top = (float(value) for value in values)
-    return left, bottom, right, top
 
 
 def _font(pdf: pikepdf.Pdf) -> pikepdf.Object:
@@ -115,10 +108,8 @@ def add_text(data: bytes, pages: Sequence[PageText]) -> bytes:
             if not commands:
                 continue
             page.add_resource(font, pikepdf.Name.Font, pikepdf.Name(FONT_NAME))
-            # 3 Tr = invisible. The old content is wrapped, so that nothing it changed is left.
-            content = "\n".join(["q BT 3 Tr", *commands, "ET Q"])
-            page.contents_add(b"q\n", prepend=True)
-            page.contents_add(b"\nQ\n" + content.encode("ascii"))
+            # 3 Tr = invisible
+            write_over(page, "\n".join(["BT 3 Tr", *commands, "ET"]).encode("ascii"))
         result = io.BytesIO()
         pdf.save(result)
         return result.getvalue()
