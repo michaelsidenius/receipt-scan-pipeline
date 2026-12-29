@@ -18,6 +18,13 @@ left out before, and are still.
 **Result.** Of 68 scans, the three vanished receipts changed, all others stayed the same to the last pixel. Two of the three
 could be read nearly completely, the third in part.
 
+**Later (0.11.0).** With 121 more receipts there were a dozen vanished fronts whose backs had pale coloured advertisements. The stage had
+looked only at the side with the stronger marks, which was the advertisement. Now both sides are drawn, and amounts and numbers decide
+which is the front. With a little more blur, tesseract reads more words on real fronts and fewer on empty sides, and the comparison with
+the other side turned out to be the better half of the test: of about 230 empty sides beside a printed one, only two looked more like a front,
+and they had at most 2 clear words. So 4 words are enough. Five more fronts came back, no empty side did, and those from before
+are all still there. The rest have hardly any words that tesseract is sure of, though a person can read the amount.
+
 **Cost.** Up to two seconds for a sheet with an empty side. On a page that is brought back, grain and folds are seen, too: a
-receipt that can be read with some dirt is better than a clean white page. A vanished receipt with fewer than ten readable words stays
-white.
+receipt that can be read with some dirt is better than a clean white page. A vanished receipt with fewer readable words than asked for
+stays white.

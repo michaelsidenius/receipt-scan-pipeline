@@ -11,12 +11,14 @@ turn into pages full of grain. So two things are asked:
 * Can words be read there? On empty sides nobody finds more than a few.
 * Does it look more like the front of a receipt than the other side? If not, it is a back with pale small print.
 
-If both sides are nearly empty, only the one with the stronger marks is looked at: on the other one the same print shines
-through.
+If both sides are nearly empty, both are drawn, and the one that looks more like a front is taken. The strength of the marks
+does not tell: a pale blue advertisement on the back is stronger than what is left of the front. The print of the other side
+that shines through does no harm, because nobody can read it in mirror writing.
 """
 
 from __future__ import annotations
 
+import functools
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -37,12 +39,12 @@ class Settings:
     ink_mm2: float = option(5.0, "A side with less print than this is looked at.", minimum=0)
     ink_below: float = option(0.55, "Print is darker than this (0-1).", minimum=0, maximum=1)
     stroke_mm: float = option(1.2, "Marks wider than this are folds or shadows, not strokes.", minimum=0.2, maximum=10)
-    blur_mm: float = option(0.09, "Blur against the grain of the paper.", minimum=0, maximum=1)
+    blur_mm: float = option(0.125, "Blur against the grain of the paper.", minimum=0, maximum=1)
     faintest: float = option(
         0.015, "Print must be darker than the paper by at least this much (0-1).", minimum=0.001, maximum=1
     )
     words: int = option(
-        10, "So many words must be readable afterwards, or the side stays as it was. Empty sides: up to 6.", minimum=1
+        4, "So many words must be readable afterwards, or the side stays as it was. Empty sides: up to 2.", minimum=1
     )
     word_confidence: float = option(60, "A readable word has at least this confidence.", minimum=0, maximum=100)
 
@@ -69,12 +71,6 @@ def marks(side: Side, dpi: int, settings: Settings) -> Floats:
     size = 2 * round(settings.stroke_mm * scale / 2) + 1
     result: Floats = ndimage.grey_closing(page, size=(size, size), mode="nearest") - page
     return result
-
-
-def strength(found: Floats, settings: Settings) -> float:
-    """How strong the marks of a side are: the average of those that can be print."""
-    print_ = found > settings.faintest
-    return float(found[print_].sum()) / found.size if print_.any() else 0.0
 
 
 def draw(found: Floats, dpi: int, settings: Settings) -> Floats:
@@ -121,6 +117,38 @@ def read_upright(page: Pixels, dpi: int, settings: Settings, context: Context) -
         return max(readings, key=lambda words: clear_words(words, settings.word_confidence))
 
 
+@dataclass(frozen=True)
+class Finding:
+    """What was found on a side that is nearly empty."""
+
+    side: Side
+    drawn: Floats
+    """The marks as dark strokes, with all the grain."""
+    page: Pixels
+    """The same without what is dirt for sure."""
+    words: list[Word]
+    clear: int
+    """How many of the words are clear."""
+
+
+def find(side: Side, dpi: int, settings: Settings, context: Context) -> Finding:
+    """Draws the marks of a side and reads them."""
+    drawn = draw(marks(side, dpi, settings), dpi, settings)
+    page = as_page(without_dirt(drawn, side.outside, dpi))
+    words = read_upright(page, dpi, settings, context)
+    return Finding(side, drawn, page, words, clear_words(words, settings.word_confidence))
+
+
+def more_like_a_front(first: Finding, second: Finding) -> Finding:
+    """The one with amounts and numbers, or if that does not decide it, the one with more clear words."""
+    rules = order.Settings()
+    if order.second_is_front(first.words, second.words, rules):
+        return second
+    if order.second_is_front(second.words, first.words, rules):
+        return first
+    return max(first, second, key=lambda finding: finding.clear)
+
+
 def run(sheet: Sheet, settings: Settings, context: Context) -> None:
     """See the text at the top of this file."""
     sides = sheet.kept()
@@ -132,20 +160,18 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
     ]
     if not empty:
         return
-    found = [marks(side, sheet.dpi, settings) for side in empty]
-    best = int(np.argmax([strength(one, settings) for one in found]))
-    side, drawn = empty[best], draw(found[best], sheet.dpi, settings)
-    page = as_page(without_dirt(drawn, side.outside, sheet.dpi))
-    words = read_upright(page, sheet.dpi, settings, context)
-    readable = clear_words(words, settings.word_confidence)
-    side.notes["vanished_words"] = readable
-    if readable < settings.words:
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        findings = list(pool.map(lambda side: find(side, sheet.dpi, settings, context), empty))
+    for finding in findings:
+        finding.side.notes["vanished_words"] = finding.clear
+    best = functools.reduce(more_like_a_front, findings)
+    if best.clear < settings.words:
         return
     for other in sides:
         if other not in empty:
             printed = read_upright(other.image, sheet.dpi, settings, context)
-            if not order.second_is_front(printed, words, order.Settings()):
+            if not order.second_is_front(printed, best.words, order.Settings()):
                 return
-    side.notes["brought_back"] = True
-    side.image, side.natural = page, as_page(drawn)
-    side.evened = None
+    best.side.notes["brought_back"] = True
+    best.side.image, best.side.natural = best.page, as_page(best.drawn)
+    best.side.evened = None

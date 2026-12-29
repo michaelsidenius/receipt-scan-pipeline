@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0] - 2026-12-29
+
+- **More receipts that look blank are brought back.** If both sides are nearly empty, the stage `vanished` now looks at both and
+  takes the one that looks like a front. Before, it took the one with the stronger marks, which was often a pale advertisement on the
+  back. It also needs fewer readable words: `vanished.words` is 4 instead of 10, and `vanished.blur_mm` 0.125 instead of 0.09.
+- **Short dates with the year first are understood** where people write them so: on a receipt in Hungarian forint, "24/05/17" is the
+  17th of May 2024. The same goes for Swedish, Chinese, Japanese, Korean, Mongolian and Taiwanese money.
+
 ## [0.10.0] - 2026-12-29
 
 - **The untouched page can be in the PDF, too**, as a layer that is hidden until somebody turns it on in the viewer:

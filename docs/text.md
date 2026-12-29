@@ -90,8 +90,9 @@ merchants = ["Nordlys Boghandel", "Bakery"]   # one name for NORDLYS BOGHANDEL, 
 The date is the one on the receipt. Of short dates such as 24/05/17 the first number is the day, but on receipts
 in the money of countries that write the year first, such as Hungary or Sweden, it is the year.
 
-Two receipts of one shop and day become `name.pdf` and `name_2.pdf`. Names in capitals are written like `Nordlys Boghandel`, short ones such as IKEA stay, and characters that are not allowed in file names on
-some system are left out. The PDF still opens at once, under the name of its scan; the new one is known a few seconds later.
+Two receipts of one shop and day become `name.pdf` and `name_2.pdf`. Names in capitals are written like
+`Nordlys Boghandel`, short ones such as IKEA stay, and characters that are not allowed in file names on some system are left
+out. The PDF still opens at once, under the name of its scan; the new one is known a few seconds later.
 
 Whatever a file is called, the title inside the PDF is the id of its scan, so the untouched scan and the data can always be
 found. That is also how files from before get such names, without reading anything again:

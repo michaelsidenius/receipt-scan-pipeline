@@ -141,6 +141,13 @@ def test_a_vanished_front_wins_against_a_back_with_logos() -> None:
     assert "273,45" in text_of(sheet.kept()[0])
 
 
+def test_a_vanished_front_wins_against_a_back_with_stronger_pale_print() -> None:
+    receipt = Receipt(ink=VANISHED, back=["Byttes inden tredive dage med kvittering"] * 6, back_ink=VANISHED - 30)
+    sheet = run(sheet_of(receipt), [*FIRST_STAGES, "clarify", "orientation"])
+    assert [side.name for side in sheet.sides if "brought_back" in side.notes] == ["side 1"]
+    assert "273,45" in text_of(sheet.sides[0])
+
+
 def test_pale_small_print_on_the_back_stays_away() -> None:
     receipt = Receipt(back=["Byttes inden tredive dage med kvittering"] * 6, back_ink=VANISHED)
     sheet = run(sheet_of(receipt), FIRST_STAGES)
