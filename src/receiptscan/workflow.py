@@ -6,7 +6,6 @@ own, so that the next receipt can be fed at once.
 
 from __future__ import annotations
 
-import dataclasses
 import datetime
 import json
 import logging
@@ -16,14 +15,13 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
+from . import archive, mend, naming, pdf, pipeline
 from . import job as jobs
-from . import mend, naming, pdf, pipeline
 from .capture import capture
 from .delivery import write_complete
 from .events import PREVIEW, Event, clear_fine_request, fine_requested, send
-from .images import as_jpeg, as_png, shrink
+from .images import shrink
 from .job import Job
 from .model import Pixels, Sheet
 from .settings import Config
@@ -65,7 +63,7 @@ def scan(config: Config) -> Path | None:
         # A request for a fine scan stays: it was not met.
         if result.pages:
             log.warning("scan %s: %s, no PDF is made (%s)", job.id, result.problem, result.message)
-            try_to_archive(folder, job, config)
+            archive.try_to_keep(folder, job, config)
         else:
             log.error("nothing scanned: %s (%s)", result.problem.replace("_", " "), result.message)
         send(events, Event(result.problem, folder.name))
@@ -107,36 +105,6 @@ def has_print(image: Pixels, dpi: int) -> bool:
     small = shrink(image, 4).min(2)
     dark = np.count_nonzero(small < PRINT_TONE * np.median(small))
     return bool(dark * (4 * 25.4 / dpi) ** 2 >= PRINT_MM2)
-
-
-def archive(folder: Path, job: Job, config: Config) -> None:
-    """Keeps the untouched scan, small but as good as it was. Without the filling below the paper."""
-    place = config.folders.archive
-    if place == Path():
-        return
-    lossless = config.archive.format == "png"
-    names = []
-    for page in job.pages:
-        picture = Image.fromarray(pipeline.read_image(folder / page))
-        data = as_png(picture, job.dpi) if lossless else as_jpeg(picture, config.archive.jpeg_quality, job.dpi)
-        name = f"receipt_{job.id}_{Path(page).stem}.{'png' if lossless else 'jpg'}"
-        write_complete(data, place / name, replace=True)
-        names.append(name)
-    # Written last: a description means that all pages are there.
-    write_complete(description(job, names), place / f"receipt_{job.id}.json", replace=True)
-
-
-def try_to_archive(folder: Path, job: Job, config: Config) -> None:
-    """Like ``archive``; a failure is only logged."""
-    try:
-        archive(folder, job, config)
-    except OSError as error:
-        log.warning("scan %s is not in the archive: %s", job.id, error)
-
-
-def description(job: Job, pages: Iterable[str]) -> bytes:
-    """scan.json for the archive, where the pages have other names."""
-    return (json.dumps({**dataclasses.asdict(job), "pages": list(pages)}, indent=2) + "\n").encode()
 
 
 def make_sheets(folder: Path, job: Job, config: Config) -> list[Sheet]:
@@ -215,7 +183,7 @@ def show(data: bytes, job: Job, config: Config) -> None:
 def process(folder: Path, config: Config) -> Path:
     """Processes one job and delivers its PDF. Returns where it is. The job folder stays."""
     job = jobs.read_description(folder / jobs.DESCRIPTION)
-    try_to_archive(folder, job, config)
+    archive.try_to_keep(folder, job, config)
     sheets = make_sheets(folder, job, config)
     pages = pages_of(sheets)
     data = make_pdf(pages, job, config)

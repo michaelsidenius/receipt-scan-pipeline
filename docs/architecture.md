@@ -23,6 +23,8 @@ flowchart LR
         mend --> text
         workflow --> pdf
         workflow --> delivery
+        workflow --> archive[archive<br>untouched scans]
+        cli --> archive
         workflow --> events
         pipeline --> stages[stages/*<br>one file each]
         pipeline --> ocr
@@ -35,7 +37,7 @@ flowchart LR
     text -.-> service[AI service<br>only if chosen]
     job --> spool[(work folder)]
     delivery --> output[(output folder)]
-    delivery --> archive[(archive)]
+    archive --> scans[(archive folder)]
     events --> notes[(notes)]
     notes --> desktop[desktop<br>messages/*]
     desktop --> screen([Viewer, messages, sounds])
@@ -54,6 +56,7 @@ flowchart LR
 | `pdf` | pages into one file | where it goes |
 | `naming` | the name of a finished file, safe whatever the receipt says | where the file goes |
 | `renaming` | gives PDF files that were delivered before the names wanted now | images |
+| `archive` | keeps untouched scans and finds them again | what is made of them |
 | `delivery` | a file appears whole or not at all, and never replaces another by accident | its contents |
 | `events` | short notes from the scanning part to the desktop part | how they are shown |
 | `desktop`, `messages/` | viewer and one message at a time, in the language of the user; which event has which sound | scanning |

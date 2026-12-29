@@ -8,13 +8,12 @@ import logging
 import logging.handlers
 import multiprocessing
 import os
-import re
 import sys
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-from . import __version__, desktop, doctor, events, files, renaming, settings, workflow
+from . import __version__, archive, desktop, doctor, events, files, renaming, settings, workflow
 from . import job as jobs
 from .delivery import write_complete
 from .job import Job
@@ -106,25 +105,6 @@ def _scan(config: settings.Config, wait: bool) -> int:
     return 0
 
 
-def find_archived(folder: Path, wanted: Sequence[str], dpi: int, config: settings.Config) -> list[Job]:
-    """Scans in the archive, with or without a description. Raises JobError for an unknown id."""
-    found: dict[str, list[str]] = {}
-    for page in sorted(folder.glob("receipt_*_page_*.*")):
-        match = re.fullmatch(r"receipt_(.+)_page_\d+\.(?:jpg|png)", page.name)
-        if match:
-            found.setdefault(match[1], []).append(page.name)
-    result = []
-    for name in wanted or sorted(found):
-        if name not in found:
-            raise jobs.JobError(f"{folder}: there is no scan {name}")
-        description = folder / f"receipt_{name}.json"
-        if description.exists():
-            result.append(jobs.read_description(description))
-        else:
-            result.append(Job(name, tuple(found[name]), dpi, config.capture.duplex, config.profile))
-    return result
-
-
 def _reprocess_one(task: tuple[Job, argparse.Namespace]) -> str:
     """In a process of its own. Returns a line about the result."""
     job, options = task
@@ -146,7 +126,7 @@ def _reprocess(config: settings.Config, options: argparse.Namespace) -> int:
     options.output.mkdir(parents=True, exist_ok=True)
     if options.output.resolve() == config.folders.output.resolve():
         raise settings.ConfigError("--output must not be folders.output: compare the results first")
-    todo = [(job, options) for job in find_archived(config.folders.archive, options.scans, options.dpi, config)]
+    todo = [(job, options) for job in archive.find(options.scans, options.dpi, config)]
     failed = 0
     # Fresh processes: a copy of one that has threads can wait for ever for a lock that nobody holds any more.
     with ProcessPoolExecutor(max(1, options.jobs), mp_context=multiprocessing.get_context("spawn")) as pool:
