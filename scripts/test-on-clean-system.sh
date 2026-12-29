@@ -16,6 +16,8 @@ install=("${as_root[@]}" apt-get install -yq --no-install-recommends)
 "${as_root[@]}" apt-get update -q
 "${install[@]}" ca-certificates git python3 python3-numpy python3-pil python3-scipy python3-img2pdf python3-pikepdf \
     python3-tomli python3-pytest python3-pytest-xdist tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+# The tests write more than 1 GB. On newer systems /tmp is in memory, and a small machine would run out of it.
+export TMPDIR=/var/tmp
 python3 -m pytest --numprocesses=auto
 
 BUILD_DIR=$(mktemp -d)

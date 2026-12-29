@@ -160,8 +160,8 @@ def run(sheet: Sheet, settings: Settings, context: Context) -> None:
     ]
     if not empty:
         return
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        findings = list(pool.map(lambda side: find(side, sheet.dpi, settings, context), empty))
+    # One after the other: drawing a long page takes much memory, and two empty sides are rare.
+    findings = [find(side, sheet.dpi, settings, context) for side in empty]
     for finding in findings:
         finding.side.notes["vanished_words"] = finding.clear
     best = functools.reduce(more_like_a_front, findings)
